@@ -120,11 +120,15 @@ function graftArt(i){return cachedArt('graft'+i,()=>miniature(graftVolume(i),-.6
 function itemPreview(type,i,m=0,paint=0){
  return cachedArt(['card',type,i,m,paint].join('_'),()=>{
    const canvas=surface(180,168),c=canvas.getContext('2d');
-   const key=({core:['jet','armor','ammo'],boost:['power','ammo','armor','jet','cell','med'],
+   const key=({sync:['jet','scope'],stance:['power','jet','armor'],core:['jet','armor','ammo'],boost:['power','ammo','armor','jet','cell','med'],
      half:['rocket','gun','blade','mine'],add:['seek','fan','scope','arc','pair','cable','pulse','chain'],
      circuit:['fan','mine','cell','scope','armor','seek','storm','jet','ammo','mag'],
      recycle:['regen','armor','power'],vault:['storm','mag','regen'],perk:['dice','mag','med']})[type]?.[i];
-   if(type==='graft'){
+   if(type==='stance'){
+      drawFit(c,miniature(frameShell(m,i),-.75,33),90,84,145,140)
+   }else if(type==='forged'||type==='add'&&i>=8||type==='half'&&i>=4){
+      drawFit(c,miniature(forgeShape(type==='half'?i*2:i,type==='forged'),-.64,35),90,84,147,143)
+   }else if(type==='graft'){
       drawFit(c,graftArt(i),90,84,150,139)
    }else if(type==='evo'){
       avatar.portrait(c,Math.floor(i/3),90,69,146,122,[.97,.73,1.26][i%3],paint,i);
@@ -245,6 +249,27 @@ function townProp(d,kind,variant=0){
      box(2,6,0,51,39,3,D);box(3,7,4,50,39,5,M);
      for(let x of [6,44])box(x,10,6,x+3,35,26,L);
      box(5,24,6,48,38,17,D);box(5,16,6,48,21,11,timber);box(3,15,12,49,22,13,Y);
+     if(variant===2){
+       // A steam kitchen with copper pots, a chimney and a low tiled arcade.
+       roof(27,28,25,25,11);tower(40,30,30,43,4,4,M);tower(40,30,43,45,5,5,S);
+       for(let x of [12,27,42]){tower(x,14,14,19,6,5,brass);tower(x,14,20,21,7,6,S);tower(x,14,22,23,2,2,D)}
+       box(10,22,24,22,24,36,iron);box(12,21,26,20,22,32,Y);
+       return
+     }
+     if(variant===3){
+       // An open fish counter under blue glass, live tanks along the curb.
+       box(3,15,23,50,37,26,0x26617c);
+       for(let j=5;j<49;j+=10)box(j,16,27,j+6,36,27,0x589ca2);
+       for(let x of [7,21,35]){box(x,6,9,x+11,18,16,L);box(x+1,6,13,x+10,16,16,B);box(x+3,7,17,x+8,10,18,S)}
+       box(4,12,23,49,15,25,B);return
+     }
+     if(variant===4){
+       // Mechanic's night booth with luminous sign and stacked spare wheels.
+       box(4,16,24,49,38,27,D);box(7,14,26,46,17,27,Y);
+       for(let x of [14,34])for(let j=0;j<3;j++){tower(x,11,13+4*j,15+4*j,8,7,D);tower(x,11,16+4*j,16+4*j,7,6,M)}
+       tower(26,27,28,32,10,10,iron);tower(26,27,33,34,8,8,Y);tower(26,27,35,36,5,5,D);
+       return
+     }
      for(let i=0;i<11;i++)box(4+4*i,8,25,7+4*i,40,28,i%2?0xffe2a0:variant===1?0x18848a:0xad3b35);
      lamps(9,23)
    }
@@ -288,7 +313,23 @@ function townProp(d,kind,variant=0){
      else{
        box(4,5,0,49,40,4,L);box(6,7,4,47,38,6,D);
        for(let x of [9,39])box(x,11,6,x+5,31,31,iron);
-       if(d===6||kind===0){
+       if(variant===3){
+         // Bath house with an enamel tank, stack and illuminated street sign.
+         box(5,11,6,46,35,25,M);box(3,8,24,49,37,27,S);
+         for(let x=8;x<=39;x+=7)box(x,9,10,x+4,11,20,x<21?B:Y);
+         tower(18,22,28,42,10,8,0x458d9b);
+         for(let z of [29,39,43])tower(18,22,z,z+1,11,9,z===39?B:L);
+         tower(39,29,28,53,4,4,iron);tower(39,29,53,55,5,5,L);
+         box(38,6,16,46,10,40,D);for(let z=19;z<40;z+=7)box(40,5,z,44,6,z+3,B)
+       }else if(variant===4){
+         // Low engine repair bay with open roller shutter and cranes.
+         box(6,16,6,46,38,23,D);box(5,10,23,47,39,26,M);
+         for(let x=8;x<47;x+=5)box(x,9,26,x+2,38,27,L);
+         box(11,9,20,42,12,22,Y);box(16,13,6,36,19,12,iron);
+         for(let x of [19,31])box(x,12,8,x+3,14,10,B);
+         box(11,23,27,15,28,40,0xcf6a29);box(11,23,39,42,28,42,0xe58b33);
+         box(39,24,31,40,26,39,L);box(38,23,30,41,27,32,Y)
+       }else if(d===6||kind===0){
          box(10,14,6,43,35,26,timber);box(14,10,7,39,17,21,Y);
          for(let x=15;x<40;x+=5)box(x,9,7,x+1,12,21,timber);
          roof(27,23,23,25,17);
@@ -514,6 +555,40 @@ function bastionArt(enemy,hot=false){
    }
    v.box(14,11,19,20,18,22,metal).box(15,10,20,19,12,21,L);
    return miniature(v,-.48,40)
+ })
+}
+function relayModel(k){
+ return cachedArt('rescue'+k,()=>{
+   const v=new SS.Vol(32,32,40),b=(...a)=>v.box(...a);
+   const dark=0x172737,metal=0x537292,edge=0xb5cede,lit=lamp(parseInt(relays[k][2].slice(1),16));
+   b(2,3,0,29,28,4,dark);b(4,6,5,27,25,7,metal);
+   for(let i of [3,24])b(i,3,3,i+4,6,5,lit);
+   if(k===0){
+     b(5,7,7,26,23,21,0x237a75);b(4,7,21,27,24,24,edge);
+     for(let j of [6,22])b(j,5,7,j+3,24,25,dark);
+     b(10,5,13,21,7,16,lit);b(14,5,9,17,7,20,lit);
+     b(14,10,25,17,21,26,lit);b(10,14,25,21,17,26,lit)
+   }else if(k===1){
+     v.cyl(16,15,7,12,11,10,metal);v.cyl(16,15,12,34,4,4,edge);
+     for(let i=14;i<34;i+=6){v.cyl(16,15,i,i+2,8,8,dark);v.cyl(16,15,i+3,i+3,8,8,lit)}
+     v.cyl(16,15,35,38,4,4,lit)
+   }else{
+     for(let x of [5,13,21]){
+       b(x,8,7,x+5,22,23,0xb75130);b(x,7,20,x+5,23,23,edge);
+       for(let y of [10,17]){b(x+1,y,24,x+4,y+3,29,dark);b(x+2,y,30,x+3,y+3,32,lit)}
+     }
+   }
+   return miniature(v,-.4,35)
+ })
+}
+function rescueSite(c,g,raise){
+ const p=g.relay,x=Math.round(p.x),y=Math.round(p.y),[name,,ink]=relays[p.kind];
+ const life=p.end-g.frame;
+ footprint(c,x,y,40,ink+'29');tilesAround(c,x,y,39,ink,20,life/840,5);
+ raise(y+9,cover=>{
+   glow(c,x,y-14,48,ink+'62');
+   cover(relayModel(p.kind),x,y-15,44,48);
+   if(dist(g,p)>58)tagPlate(c,name+' '+Math.ceil(life/60)+'秒',x,y-47,life<180?'#ffb379':ink,11)
  })
 }
 function paintFront(c,g,raise){

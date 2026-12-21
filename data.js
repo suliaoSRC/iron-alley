@@ -173,6 +173,73 @@ const addons=[
 ['跟随炮','浮游炮','锁定器','肩炮狙击弱点'],['双极炮','浮游炮','电容','电弧连锁追兵'],
 ['双刃轮','切轮','分流器','两枚回旋刃'],['索链轮','切轮','牵引索','旋切近身目标'],
 ['脉冲雷','布雷器','电容','沿途爆破减速'],['连环雷','布雷器','牵引索','连续布下双雷']];
+addons.push(
+ ['白霜叉','冷凝管','分叉阀','分叉冰矛贯穿减速'],
+ ['冰棺','冷凝管','压缩阀','冻结目标周围一圈'],
+ ['反物质钩','磁轨','牵引索','拉近远敌并震晕'],
+ ['磁暴井','磁轨','电容','聚拢一群敌人'],
+ ['日冕枪','日光镜','聚焦镜','射出穿透热束'],
+ ['熔岩犁','日光镜','散热鳍','在前方铺设火带'],
+ ['残影镖','相位翼','折返片','向身后投出回旋镖'],
+ ['影分身','相位翼','记忆体','上一处脚印同步射击']
+);
+// [matching chip, new casting, replacement behavior]
+const recipes=[
+ [5,'万蜂归巢','六枚蜂弹分猎，命中追击最近目标'],
+ [0,'碎星风暴','全向齐射十二枚贯穿弹'],
+ [3,'贯日重轨','一线贯穿，命中爆开破甲弹片'],
+ [9,'雷神导网','电流串联五敌，末端引爆'],
+ [7,'血月双环','双向回旋，返回时沿途爆裂'],
+ [1,'巨锚绞盘','牵引周围敌人后向外震击'],
+ [2,'寒潮矩阵','冰雷沿三个方向扩散冻结'],
+ [4,'堡垒雷区','脚下连爆，炸出短时火力护盾'],
+ [0,'极地霰炮','冰矛命中后再裂出冰刺'],
+ [3,'零度葬钟','冻结群体，处决低血量杂兵'],
+ [1,'猎龙钩','钩飞小怪，沿牵引线反复切割'],
+ [9,'黑洞引擎','持续吸附，坍缩爆炸'],
+ [8,'三棱烈阳','三道贯穿热束交叉扫射'],
+ [6,'火山喷口','熔岩带末端喷出扇形焰浪'],
+ [7,'时空回刃','前后连掷，错位回旋收割'],
+ [5,'幽灵编队','两处残影从侧翼发射追踪弹']
+];
+const familyTips=['追踪导弹','穿甲弹','回旋刃','近身雷','寒冰矛','磁力束','热射线','身后飞镖'];
+const isForge=(g,i)=>!!g.chips?.includes(recipes[i]?.[0]);
+const partName=(g,i)=>isForge(g,i)?recipes[i][1]:addons[i][0];
+const finishers=[
+ ['盾墙齐出','两面巨盾交叉折返'],['火龙吐息','近距离三股火焰穿透'],['蜂王锁杀','一轮六枚追踪导弹'],['雷霆折跃','连电沿敌群跳跃四次'],
+ ['三轴掘进','三钻分路穿刺再折返'],['余震锻锤','重击沿敌阵传播三段'],['剪影双梭','从上一落脚点反向织线'],['暴雪翎','五羽贯穿，命中溅冰']
+];
+const endMods=[['全弹解放','主机专属攻击'],['天翔翼架','移动提速 18%，冲刺终点发射冰羽'],['猎蛛足架','踏出震波，周期性击退近敌']];
+const syncArms=[
+ ['破阵齐射','冲刺结束，双超武同时加射一轮','冲刺触发'],
+ ['伏击阵列','移动后停稳半秒，双超武同时加射一轮','停步触发']
+];
+function craftPreview(g,k,id){
+ if(k==='add'&&isForge(g,id))return id;
+ if(k==='circuit'&&!g.chips.includes(id))return g.arm.find(i=>recipes[i][0]===id)
+}
+function kitList(g){
+ const rows=[],add=(type,id,name,desc)=>rows.push([type,id,name,desc]);
+ add('core',g.calibration??0,rigs[g.m][0]+' · '+rigs[g.m][1],rigs[g.m][6]+(g.calibration==null?'':' · '+['轻量','重甲','快装'][g.calibration]));
+ if(g.route>=0)add('evo',g.route,routes[g.route][0],routes[g.route][2]+'。'+routes[g.route][3]);
+ if(g.syncMode!=null)add('sync',g.syncMode,syncArms[g.syncMode][0],syncArms[g.syncMode][1]+'。每 18 经验装填一次。已发动 '+(g.syncShots||0)+' 次');
+ if(g.stance!=null)add('stance',g.stance,g.stance===0?finishers[g.m][0]:endMods[g.stance][0],g.stance===0?finishers[g.m][1]:endMods[g.stance][1]);
+ if(g.half>=0)add('half',g.half,addons[g.half*2][1]+' · 前件',familyTips[g.half]+' → '+addons[g.half*2][0]+' / '+addons[g.half*2+1][0]);
+ for(const i of g.arm){
+   const [c,name,desc]=recipes[i],a=addons[i][0],b=circuits[c][0];
+   add(isForge(g,i)?'forged':'add',i,partName(g,i),isForge(g,i)?a+' ＋ '+b+' · '+desc:addons[i][3]+'。配 '+b+' → '+name)
+ }
+ for(const i of g.grafts)add('graft',i,graftBook[i][0]+' '+['','Ⅰ','Ⅱ','Ⅲ'][g.ranks[i]],graftBook[i][1]);
+ if(g.grafts.length===2)add('graft',g.grafts[1],graftName(g.grafts),kitEffect(g.grafts)+'。'+drives[driveKind(g.grafts)][1]);
+ for(const i of g.chips)add('circuit',i,chipLabel(g,i),circuits[i][1]+(g.tuned.includes(i)?'。'+upgrades[i]:''));
+ for(const [i,n] of (g.perks||[]).entries())if(n)add('boost',i,['火力校准','极速装填','装甲扩容','灵巧步态','高效储能'][i]+' ×'+n,'本局强化');
+ if(g.trait>=0)add('perk',g.trait,...traits[g.trait].filter(x=>typeof x==='string'));
+ if(g.mod)add('boost',0,districts[g.d][7],mods[g.d]);
+ if(g.trip.chip>=0)add('vault',min(2,g.trip.chip),...(g.trip.chip===3?districtKits[g.d]:expeditionGear[g.trip.chip]));
+ if(g.uplink?.done)add('boost',4,'空袭信标','每 10 秒空袭 · 已发动 '+(g.airShots||0)+' 次');
+ if(g.trip.sites.some(p=>p.k==='guard'&&p.done))add('boost',0,'守卫仓','全武器伤害 +10%');
+ return rows
+}
 const mods=['飞弹与主机之间出现切割电弧','每五次命中留下一团火','牵引附近的小怪','弹体弹向第二个目标','每四次命中分裂光束','弹体额外贯穿一个目标','定期射出回旋羽刃','冰霜命中扩散减速','击杀留下减速区','从之前的脚印发射副弹','过载结束向外震击','过载时发出三束浪刃'];
 const traits=[['备用方案',30,'每局多一次重选'],['磁吸校准',30,'经验吸附范围 +10%'],['应急焊补',45,'首次低于 25% 装甲时修复 10 点']];
 const coatings=['原厂','醒狮','菌谷','霜湖','星轨','深海','暮紫','焰霞'];

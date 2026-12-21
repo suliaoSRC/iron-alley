@@ -158,8 +158,8 @@ function instruments(c,g,W,H,top){
  const hp=red?'#ff7159':'#44e4b1';
  meter(c,43,top+39,238,10,g.hp/g.maxhp,hp,14);
  label(c,Math.ceil(g.hp)+' / '+g.maxhp,369,top+49,14,red?'#ff9974':'#d4fff1','right');
- label(c,'LV.'+g.level,18,top+64,11,'#8bd0ff','left');
- meter(c,61,top+58,307,5,g.level===15?1:(g.xp-thresholds[g.level-1])/(g.req-thresholds[g.level-1]),'#58b4ff',0);
+ label(c,g.syncMode!=null?(g.syncMode?'伏击':'破阵'):'LV.'+g.level,18,top+64,11,'#8bd0ff','left');
+ meter(c,61,top+58,307,5,g.syncMode!=null?clamp(1-(g.syncGoal-g.xp)/18,0,1):g.level===15?1:(g.xp-thresholds[g.level-1])/(g.req-thresholds[g.level-1]),g.syncMode!=null&&g.xp>=g.syncGoal?'#ffdc61':'#58b4ff',0);
  if(g.hurt>.3&&!g.trip.job?.ride){
    const a=.8*(g.hurt-.3);
    for(let j=0;j<3;j++){c.strokeStyle='rgba(255,68,27,'+a/(j+1)+')';c.lineWidth=9+j*9;c.strokeRect(0,0,W,H)}
@@ -198,7 +198,7 @@ function lowerDeck(c,g,W,H,stick,danger){
  label(c,wait?'冲刺 '+(wait/60).toFixed(1):g.dash?'突进中':primed?'再推冲刺':'冲刺就绪',166,y+22,12,ink,'left');
  const marks=g.trip.sites.filter(p=>p.done).length;
  const info=g.practice?'武装发动 '+g.trip.power.count+' 次':'探索 '+marks+' / '+g.trip.sites.length;
- const extra=[...g.arm.map(i=>addons[i][0]),...(g.half>=0?[addons[g.half*2][1]+' · 待组装']:[])].join(' · ');
+ const extra=[...g.arm.map(i=>partName(g,i)),...(g.half>=0?[addons[g.half*2][1]+' · 待组装']:[])].join(' · ');
  const linked=g.grafts?.length>0,flash=linked&&g.frame-g.linkAt<28;
  const width=linked?270:extra?270:108;
  panelCut(c,195-width/2,y-23,width,22,'#071525de');

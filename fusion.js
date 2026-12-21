@@ -93,6 +93,50 @@ function graftVolume(id,rank=1){
  if(rank===3)v.box(5,23,12,12,26,19,steel).box(6,23,19,11,26,20,hot);
  return v
 }
+const foundryCache=new Map();
+function forgeShape(id,hot=true){
+ const cache=id+32*Number(hot);if(foundryCache.has(cache))return foundryCache.get(cache);
+ const v=new SS.Vol(24,34,29),f=id>>1,odd=id%2;
+ const black=0x101931,steel=0x475880,edge=0xb7d5e8;
+ const col=[0xff883a,0x32a9ed,0xf0b622,0xb4d535,0x4ecbee,0xc270f0,0xef4a2d,0x637cff][f];
+ const glow=lamp(hot?[0xffdf7a,0x77ffff,0xffda57,0xcaff91,0xbfffff,0xffa2ff,0xffa441,0xacbbff][f]:col);
+ v.box(5,15,1,18,29,8,black).box(6,15,6,17,29,10,steel).box(8,21,10,15,30,13,col);
+ const bar=(x,d,w=3)=>v.box(x,d,9,x+w,24,14,steel).box(x,d,14,x+w,19,15,edge).box(x,d,10,x+w,d+2,14,black).box(x+1,d,11,x+w-1,d,13,glow);
+ switch(f){
+ case 0:for(let x of [2,12])for(let h of [6,15])v.box(x,6,h,x+8,24,h+8,steel).box(x,5,h+1,x+8,6,h+7,black).box(x+2,4,h+2,x+6,5,h+6,glow).box(x+1,13,h+8,x+7,20,h+8,col);break;
+ case 1:bar(4,2);bar(16,2);v.box(10,2,11,13,21,13,glow);for(let y=8;y<23;y+=5)v.box(3,y,15,20,y+1,19,col);break;
+ case 2:case 7:for(let y=0;y<11;y++){const x=f===7?y:Math.abs(5-y)*2;for(let a of [x,21-x])v.box(a,2+y*2,8,a+2,6+y*2,15,col).box(a,2+y*2,15,a+2,5+y*2,16,glow)}
+ v.cyl(12,15,12,18,6,6,steel).cyl(12,15,19,20,3,3,glow);break;
+ case 3:for(let x of [6,17])v.cyl(x,16,6,17,5,8,black).cyl(x,16,16,18,5,7,col).cyl(x,16,19,20,3,5,glow);break;
+ case 4:for(let x of [3,10,17])for(let k=0;k<4;k++)v.box(x+k%2,k*3+Math.abs(x-10)*1,10-k,x+3,23,12+k*2,k===0?glow:k===1?edge:col);break;
+ case 5:for(let x of [2,16]){bar(x,4,5);v.box(x,3,7,x+5,8,18,col).box(x,2,8,x+5,3,17,glow)}v.box(4,21,7,19,26,17,steel);break;
+ case 6:bar(8,1,7);for(let y=7;y<22;y+=4)v.box(4,y,8,19,y+1,19,col).box(6,y,20,17,y+1,21,glow);break
+ }
+ if(odd)v.box(9,19,13,14,24,23,black).box(10,18,19,13,20,23,glow);
+ if(hot)for(const x of [1,19]){
+   v.box(x,17,4,x+3,29,17,black).box(x,19,15,x+3,27,19,col);
+   for(let n=0;n<5;n++)v.box(x,20+n*2,17+n,x+3,23+n*2,20+n,odd?edge:col).box(x,21+n*2,21+n,x+3,22+n*2,21+n,glow)
+ }
+ foundryCache.set(cache,v);return v
+}
+function frameShell(m,kind){
+ const k=100+m*4+kind;
+ if(foundryCache.has(k))return foundryCache.get(k);
+ const v=new SS.Vol(20,48,24),col=[0x2148a8,0xa4341a,0xb37912,0x1a8d9a,0xa0541e,0x9c3525,0x702fa8,0x3f65b6][m],L=lamp(parseInt(rigs[m][7].slice(1),16)),D=0x101b30,M=0x495a72;
+ if(kind===0){
+   v.box(2,4,0,17,43,11,D).box(3,2,3,16,45,9,M).box(2,6,10,17,39,16,col);
+   for(let y=5;y<44;y+=6)v.box(1,y,1,18,y+2,6,M).box(2,y,13,17,y+2,15,D);
+   v.box(4,3,10,15,5,13,L).box(7,10,15,12,30,17,0xc3ced4)
+ }else if(kind===1){
+   for(let j=0;j<8;j++)v.box(j,5*j,4+j,17-j,10+5*j,8+j,col).box(j,5*j,8+j,3+j,8+5*j,9+j,L);
+   v.box(5,12,4,14,30,12,M).box(6,27,4,13,33,11,D).box(7,32,6,12,35,10,L)
+ }else{
+   v.box(3,13,5,16,33,16,D).box(5,15,14,14,30,21,col);
+   for(let j=0;j<5;j++)v.box(4,11-2*j,12-j*3,13,17-2*j,17-j*3,col).box(4,30+2*j,12-j*3,13,36+2*j,17-j*3,M);
+   v.box(3,4,1,15,11,5,D).box(3,36,1,15,44,5,D).box(6,10,15,12,19,17,L)
+ }
+ foundryCache.set(k,v);return v
+}
 const avatar=(()=>{
  const graftModels=[];
  const bracket=new SS.Vol(16,9,10).box(0,2,2,15,6,6,0x151d35)
@@ -116,6 +160,9 @@ const avatar=(()=>{
    st.cam.yaw=yaw;st.roots.length=0;tails.length=0;
    const age=q<0?0:fusionTime(over),curve=(l,h)=>fusionCurve(age,l,h);
    const detach=curve(.015,.215),lock=curve(.23,.51),lift=detach*(1-lock);
+   const forged=loadout?.chips?arm.filter(i=>isForge(loadout,i)):[];
+   const style=loadout?.stance??[0,0,1,1,2,0,2,1][m];
+   const chassisUp=forged.length>0||loadout?.stance!=null;
    const kit=age>0?overdriveParts(q,mech):[];
    const fold=curve(.19,.67),open=fusionShape(over);
    const airborne=[6,7,9,10,11,20,21,23].includes(q);
@@ -141,6 +188,7 @@ const avatar=(()=>{
    }
    function limb(index,x,f,h,r=0,p=0,b=0){
      if(kit.some(p=>p.from===index))return;
+     if(chassisUp&&style!==1&&(index===1||index===2))return;
      if(fold===1)return;
      const v=mech.rest[index],side=index===1?-1:1,leg=index===1||index===2;
      const step=leg?sway*side:0;
@@ -176,14 +224,32 @@ const avatar=(()=>{
      limb(s<0?1:2,s*(tread?12:8),-16,9,s*.13,1.43);
      limb(s<0?6:5,s*(tread?10:12),6,10,s*.15,.12,-s*1.25)
    }
+   if(chassisUp&&fold<1){
+     const stage=forged.length,deploy=1-fold;
+     for(const s of leaves){
+       const wing=style===1;
+       const shell=node(frameShell(m,style),s*(wing?25:16)*deploy,wing?-14:style===2?s*sway*4:0,
+         z+(wing?32:0)+(wing?sin(t*6)*2:0),wing?s*(.87+.07*sin(t*4)):s*.15,wing?.15:0,wing?s*.42:0);
+       shell.sx=shell.sz=deploy*(stage===2?1.14:1);
+       if(stage===2){
+         const crown=node(frameShell(m,1),s*14,-12,z+39,.37*s,1.19,.38*s);
+         const linked=loadout?.syncMode;
+         if(linked!=null)crown.rotate(s*(linked?1.3:.64),linked?.58:1.15,.42*s);
+         crown.sx=crown.sz=deploy*(linked==null?.68:loadout.xp>=loadout.syncGoal?1:.78)
+       }
+     }
+   }
    if(core&&q<0)place(m*3,-21,4,16,-.6);
    // Auxiliary weapons launch from their own shoulders, then slide into the dorsal rails.
    for(let i=0;i<arm.length;i++){
      let s=i?1:-1,slide=curve(.23+i*.04,.51+i*.04);
      const dock=m===2?27:m===1?22:18,height=m===2?36:42;
-     const pod=place(24+arm[i],s*(dock+lift*14-slide*(dock-13)),-4-lift*9-slide*9,
+     const id=arm[i],hot=forged.includes(id),custom=hot||id>=8;
+     const size=hot?1.18:1;
+     const pod=node(custom?forgeShape(id,hot):gear[24+id],s*(dock+(hot?6:0)+lift*14-slide*(dock-13)),-4-lift*9-slide*9,
        z+height+lift*8-slide*(height-(airborne?28:32)),s*(.13+lift*1.65),lift*.78);
-     pod.sx=pod.sz=.91-.18*slide;
+     pod.sx=pod.sz=(.91-.18*slide)*size;
+     if(custom){socket('aux'+i,pod,4,13);continue}
      socket('aux'+i,pod,arm[i]===4?7:0,arm[i]===4?7:arm[i]<2?7:5,arm[i]<2?2*s:0);
    }
    for(let i=0;i<(loadout?.grafts?.length||0);i++){

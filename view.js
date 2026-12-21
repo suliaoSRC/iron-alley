@@ -293,6 +293,20 @@ class Renderer{
  rect(c,z,-1900,800,3800,'#060d20ca');rect(c,-1900,z,3800,800,'#060d20ca');
  line(c,i*LIMIT,-LIMIT,i*LIMIT,LIMIT,accent,3);line(c,-LIMIT,i*LIMIT,LIMIT,i*LIMIT,accent,3)
  }
+ // The street lights switch to emergency power, then the sky warms before extraction.
+ if(!settings.low&&!g.practice){
+   const phase=min(1,max(0,(t-73)/12)),dawn=min(1,max(0,(t-210)/21));
+   c.save();c.globalAlpha=phase*(1-dawn);rect(c,-X,-Y,W,H,'#170d40'+'46');
+   c.globalAlpha=dawn;rect(c,-X,-Y,W,H,'#f76e2320');
+   const red=g.frame-g.alarm;
+   if(red>=0&&red<293){c.globalAlpha=.48+.22*sin(red*.14);for(const side of [-1,1])glow(c,g.x+side*183,g.y+sin(red*.037)*125,210,'#ff361a85')}
+   c.globalAlpha=1;
+   if(phase>0)for(let i=0;i<26;i++){
+     const x=Math.round((i*133+sin(t+i)*19+W)%W-X),y=Math.round(H-((i*317+t*(13+i%9))%H)-Y);
+     rect(c,x,y,i%3+1,3,dawn>.5?'#ffbd628a':'#92c8ff66')
+   }
+   c.restore()
+ }
  // One shared contact plane, not simulation order. Never reorder the live
  // arrays: target selection, replay and checkpoint state rely on their order.
  const feet=avatar.groundY(g),depth=[],raise=(y,paint)=>depth.push({y,paint,index:depth.length});
@@ -308,7 +322,7 @@ class Renderer{
  }
  if(w.kind!=null){
    const cx=w.x+w.w/2,cy=w.y+w.h;
-   const art=townProp(g.d,w.kind,w.id%3);
+   const art=townProp(g.d,w.kind,w.id%(g.d===0||g.d===6?5:3));
    const width=w.w+19,height=min(w.h+80,max(w.h+12,Math.round(art.height*width/art.width)));
    contactShade(c,cx+3,cy-w.h*.32,w.w*.56,w.h*.40);
    if(!settings.low){
@@ -340,6 +354,7 @@ class Renderer{
  for(let z of g.zones)if(visible(z)){
    footprint(c,z.x,z.y,z.r,z.c+'2b');tilesAround(c,z.x,z.y,z.r,z.c+'99',24,1,3)
  }
+ if(g.relay&&visible(g.relay))rescueSite(c,g,raise);
  if(g.trip.job)fieldMotion(c,g,X,Y,W,H,raise);
  paintFront(c,g,raise);
  const bay=g.raid?.crate;
@@ -368,6 +383,9 @@ class Renderer{
  }
  let x=e.x,y=e.y;
  contactShade(c,x,y+7,e.r*1.28,e.r*.65);
+ if(e.blockade&&g.frame-g.alarm<330){
+   for(let j=0;j<3;j++)for(const s of [-1,1])rect(c,x-2+s*j*3,y-16-j*2,4,3,j?'#ff8051':'#fff4a8')
+ }
  if(g.raid&&!g.raid.won&&e.raid===g.raid.start){
    for(const s of [-1,1]){
      rect(c,x+s*(e.r+4)-2,y-4,4,9,'#f59542');rect(c,x+s*(e.r+4)-2,y-6,4,3,'#ffedb5')
@@ -556,6 +574,8 @@ class Renderer{
  if(g.frame-g.shiftAt<91)msg='换装 · '+graftName(g.grafts)+'　冲刺快速回充';
  if(g.reprise&&g.frame-g.reprise.from<114)msg='复战 · '+graftName(g.grafts)+'　自动沿用选卡';
  msg=frontNotice(g)||msg;
+ if(g.relay&&g.frame-g.alarm<154)msg='两翼夹击 · 靠近'+relays[g.relay.kind][0]+'启动';
+ if(g.frame-g.forgeAt<130)msg='超武锻成 · '+recipes[g.forgeId][1];
  if(danger)msg=danger;else if(stay)msg='留在安全区';else if(!msg)msg=streetTip(g);
  if(!e){
    const p=g.trip.power;
