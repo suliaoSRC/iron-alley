@@ -234,7 +234,7 @@ class Renderer{
  }
  resize(){
  let cv=this.canvas,ratio=Math.min(devicePixelRatio||1,settings.low?1:2,900/cv.clientWidth);
- cv.width=Math.round(cv.clientWidth*ratio);cv.height=Math.round(cv.clientHeight*ratio);
+ cv.width=cv.clientWidth*ratio>520?780:390;cv.height=Math.round(cv.clientHeight*cv.width/cv.clientWidth);
  this.W=390;this.H=390*cv.height/cv.width;this.c.setTransform(cv.width/390,0,0,cv.width/390,0,0)
  }
  floorFor(g){
@@ -250,17 +250,18 @@ class Renderer{
  // Draw just this obstacle into a reusable buffer. Cut away only pixels under
  // the current armour silhouette. Roofs, eaves and neighbours stay opaque.
  cover(art,x,y,w,h,g,sprite){
-   const c=this.c;
+   const c=this.worldCtx;
+   x=Math.round(x);y=Math.round(y);w=Math.round(w);h=Math.round(h);
    if(!sprite||x>g.x+150||x+w<g.x-150||y>g.y+95||y+h<g.y-160){
      c.drawImage(art,x,y,w,h);return
    }
-   const scale=settings.low?1:2,sw=w*scale,sh=h*scale;
+   const sw=w,sh=h;
    if(!this.cut||this.cut.width<sw||this.cut.height<sh)
      this.cut=surface(max(400,sw),max(416,sh));
    const a=this.cut.getContext('2d');
    a.save();a.imageSmoothingEnabled=false;
    a.clearRect(0,0,sw,sh);a.drawImage(art,0,0,sw,sh);
-   const s=sprite.size*scale,dx=(sprite.x-x)*scale,dy=(sprite.y-y)*scale;
+   const s=sprite.size,dx=sprite.x-x,dy=sprite.y-y;
    a.globalCompositeOperation='source-atop';a.drawImage(sprite.silhouette(),dx,dy,s,s);
    a.globalCompositeOperation='destination-out';a.globalAlpha=.46;
    a.drawImage(sprite.art,dx,dy,s,s);
@@ -268,7 +269,14 @@ class Renderer{
    c.drawImage(this.cut,0,0,sw,sh,x,y,w,h)
  }
  draw(g,input,stick){
- let c=this.c,W=this.W,H=this.H,t=g.t,col=g.color,accent=districts[g.d][4];
+ // One logical pixel grid across the street, weapons and the animated hull.
+ // UI is rendered after the single nearest-neighbour upscale.
+ const W=this.W,H=this.H;
+ if(!this.world||this.world.height!==Math.ceil(H)){
+   this.world=surface(W,Math.ceil(H));this.worldCtx=this.world.getContext('2d')
+ }
+ let c=this.worldCtx,t=g.t,col=g.color,accent=districts[g.d][4];
+ c.clearRect(0,0,W,Math.ceil(H));
  const frames=clamp(g.frame-this.lastFrame,1,6);this.lastFrame=g.frame;
  this.cx+=(g.x+input.x*19-this.cx)*(1-.885**frames);this.cy+=(g.y+input.y*31-this.cy)*(1-.88**frames);
  let X=W/2-this.cx,Y=H*.446-this.cy;
@@ -284,8 +292,7 @@ class Renderer{
    const ax=g.x+X,ay=g.y+Y;
    c.translate(ax,ay);c.scale(focus,focus);c.translate(-ax,-ay)
  }
- const pixels=this.canvas.width/W;
- X=Math.round(X*pixels)/pixels;Y=Math.round(Y*pixels)/pixels;
+ X=Math.round(X);Y=Math.round(Y);
  c.translate(X,Y);c.imageSmoothingEnabled=false;
  if(g.trip.ver>=2)c.drawImage(this.bg,-LIMIT,-LIMIT,LIMIT*2,LIMIT*2);else for(let x=Math.floor(-X/464)*464;x<W-X;x+=464)for(let y=Math.floor(-Y/464)*464;y<H-Y;y+=464)c.drawImage(this.bg,x,y);
  for(let i of [-1,1]){
@@ -301,10 +308,7 @@ class Renderer{
    const red=g.frame-g.alarm;
    if(red>=0&&red<293){c.globalAlpha=.48+.22*sin(red*.14);for(const side of [-1,1])glow(c,g.x+side*183,g.y+sin(red*.037)*125,210,'#ff361a85')}
    c.globalAlpha=1;
-   if(phase>0)for(let i=0;i<26;i++){
-     const x=Math.round((i*133+sin(t+i)*19+W)%W-X),y=Math.round(H-((i*317+t*(13+i%9))%H)-Y);
-     rect(c,x,y,i%3+1,3,dawn>.5?'#ffbd628a':'#92c8ff66')
-   }
+   streetAir(c,g,X,Y,W,H);
    c.restore()
  }
  // One shared contact plane, not simulation order. Never reorder the live
@@ -354,6 +358,7 @@ class Renderer{
  for(let z of g.zones)if(visible(z)){
    footprint(c,z.x,z.y,z.r,z.c+'2b');tilesAround(c,z.x,z.y,z.r,z.c+'99',24,1,3)
  }
+ prototypeField(c,g,raise);
  if(g.relay&&visible(g.relay))rescueSite(c,g,raise);
  if(g.trip.job)fieldMotion(c,g,X,Y,W,H,raise);
  paintFront(c,g,raise);
@@ -383,6 +388,7 @@ class Renderer{
  }
  let x=e.x,y=e.y;
  contactShade(c,x,y+7,e.r*1.28,e.r*.65);
+ if(e.rime>g.frame)tilesAround(c,e.x,e.y,e.r+2,'#90e7ff',9,1,3);
  if(e.blockade&&g.frame-g.alarm<330){
    for(let j=0;j<3;j++)for(const s of [-1,1])rect(c,x-2+s*j*3,y-16-j*2,4,3,j?'#ff8051':'#fff4a8')
  }
@@ -419,6 +425,10 @@ class Renderer{
  for(const shot of g.shots){
  const q=shotView(shot);
  raise(shot.y,()=>{
+ if(shot.hops!=null){
+   glow(c,q.x,q.y,17,shot.hops?'#ff732aa6':'#ffc4568a');
+   gearSprite(c,16,q.x,q.y,t*7,1.2);rect(c,Math.round(q.x)-3,Math.round(q.y)-4,5,3,'#ffffbc');return
+ }
  if(shot.form!=null){formRound(c,shot,q);return}
  if(q.k==='lantern'){glow(c,q.x,q.y,19,'#ff8d369e');drawFit(c,localModel('lamp'),q.x,q.y,24,24);return}
  let cc=shot.graft!=null?graftBook[shot.graft][2]:shot.child!=null?(shot.child===3?'#ff782f':'#93eaff'):
@@ -524,14 +534,17 @@ class Renderer{
    this.cover(art,Math.round(x-a/2),Math.round(y-b/2),a,b,g,sprite)
  };
  for(const v of depth)v.paint(coveredProp);
- c.restore();if(g.practice)trialFrame(g,this.canvas);this.hud(g,W,H,X,Y,stick)
+ c.restore();
+ this.c.save();this.c.imageSmoothingEnabled=false;
+ this.c.drawImage(this.world,0,0,W,Math.ceil(H));this.c.restore();
+ if(g.practice)trialFrame(g,this.canvas);this.hud(g,W,H,X,Y,stick)
  }
 
  hud(g,W,H,X,Y,stick){
  let c=this.c,top=Math.round(safeTop()),e=g.boss,t=g.t;
  instruments(c,g,W,H,top);
  if(e){
-   const weak=(g.d===0||g.d===5)&&e.weak>0;
+   const weak=e.weak>.16;
    trim(c,45,top+77,300,35,'#231420f5',weak?'#ffc761':'#c86448');
    label(c,weak?'弱点暴露　伤害 +25%　'+e.weak.toFixed(1)+'s':'击败 '+districts[g.d][1],195,top+93,13,weak?'#ffda72':'#ffd4bf');
    meter(c,55,top+99,280,7,e.hp/e.maxhp,weak?'#ffc665':'#ff6346',10)
@@ -575,6 +588,13 @@ class Renderer{
  if(g.reprise&&g.frame-g.reprise.from<114)msg='复战 · '+graftName(g.grafts)+'　自动沿用选卡';
  msg=frontNotice(g)||msg;
  if(g.relay&&g.frame-g.alarm<154)msg='两翼夹击 · 靠近'+relays[g.relay.kind][0]+'启动';
+ if(g.relay?.forge){
+   const p=g.relay.forge,dx=X+p.x,dy=Y+p.y;
+   if(g.frame-g.alarm<189)msg='二选一 · 冲撞改铸 或 步行补给';
+   else if(g.frame-g.alarm<357)msg='改铸 · '+prototypes[g.proto][2];
+   tagPlate(c,(dx<45?'← ':dx>345?'→ ':'')+'冲撞改铸 '+Math.ceil((g.relay.end-g.frame)/60)+'秒',clamp(dx,68,322),clamp(dy+(dy>g.y+Y-68?47:-64),top+160,H-128),'#ffcc6c',11)
+ }
+ if(g.frame-g.temperAt<166)msg='改铸 · '+prototypes[g.proto][2];
  if(g.frame-g.forgeAt<130)msg='超武锻成 · '+recipes[g.forgeId][1];
  if(danger)msg=danger;else if(stay)msg='留在安全区';else if(!msg)msg=streetTip(g);
  if(!e){
@@ -598,11 +618,16 @@ class Renderer{
      const x=g.practice?12:226;
      panelCut(c,x,top+74,152,22,flash?'#65371cf7':'#111e31ef');
      const suffix=p.lastPulse==='counter'?'反击':p.lastPulse==='lock'?'合体齐发':'发动';
-     label(c,chipName(g.d,3)+(flash?' · '+suffix:''),x+9,top+89,12,flash?'#ffdf93':'#85f9ee','left')
+     label(c,chipName(g.d,3)+(p.rentalUntil?' 试用 '+Math.ceil((p.rentalUntil-g.frame)/60)+'秒':flash?' · '+suffix:''),x+9,top+89,12,flash?'#ffdf93':'#85f9ee','left')
    }
    if(g.practice&&g.targetScore!=null)tagPlate(c,'目标 '+(g.targetScore+1)+' 击破',320,top+87,'#8dffde');
  }
  if(!msg&&g.canSummon&&g.trip.chip>=0&&t%24<3)msg='可提前迎战 · 打开街区图';
+ if(g.runes?.length){
+   const x=64,y=top+72;meter(c,x,y,74,3,g.linkMeter/8,links[g.runes[0]][2],8)
+ }
+ if(!danger&&!e&&g.frame-g.frenzyAt<57)tagPlate(c,'瞬击  × '+g.volleyPeak,195,top+151,'#ffd879',15);
+ else if(!danger&&!e&&g.frame-g.linkAtMod<42&&g.linkProcs%5===1)tagPlate(c,linkInfo(g)[0],195,top+151,links[g.runes[0]][2],12);
  if(!msg&&g.trip.job&&g.trip.chip<0&&!g.practice&&!e&&!g.endless)battleLine(c,g,'探索 · '+jobHint(g),top+117,false,'#84ffe8');
  if(msg)battleLine(c,g,msg,top+(e?135:117),!!danger,stay?'#80ffde':'#ffca6a',urgent);
  if(!danger&&!stay&&!g.practice&&!bay&&!g.reprise&&!g.siege?.lock)drawGuide(c,g,W,H,X,Y,top);

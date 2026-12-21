@@ -266,6 +266,11 @@ const avatar=(()=>{
        for(let j=0;j<4;j++)socket('graft'+id+'_'+j,pod,...ports[j%ports.length])
      }
    }
+   if(loadout?.proto!=null){
+     const emitter=node(prototypeModel(loadout.proto,loadout.recast),0,-18-open*6,z+44+lift*8+open*7,0,.12);
+     emitter.sx=emitter.sz=loadout.recast?.79:.66;
+     socket('proto',emitter,3,10)
+   }
    if(q<0)return;
    // Each route has a starting hinge and a specific hardpoint on the finished rig.
    for(let s of leaves){
@@ -441,6 +446,7 @@ const avatar=(()=>{
    const side=s>0?'right':'left';
    if(slot?.[0]==='@')return p[slot.slice(1)];
    if(slot==='wingL'||slot==='wingR')return slot==='wingL'?p.left||p.armL||p.gun:p.right||p.armR||p.gun;
+   if(slot==='proto')return p.proto||p.gun;
    if(slot==='aux0'||slot==='aux1')return p[slot]||p.armL;
    if(g.active&&g.route===7&&Math.abs(delta)<=.01&&p.gun)return p.gun;
    if(slot==='route'&&p['route'+s]&&(!g.active||[3,6,7,8,12,15,21].includes(g.route)))return p['route'+s];
@@ -490,7 +496,7 @@ const avatar=(()=>{
    assemble(m,a,pose,q,over,arm,core,t,stroke,loadout);paintBody();exhaust(q,over,t);
    upload(c,paint);
    scanned=false;
-   const sprite={art:st.canvas,x:leftX(x,scale),y:topY(y,scale,over),size:N*scale/detail,silhouette};
+   const sprite={art:st.canvas,x:Math.round(leftX(x,scale)),y:Math.round(topY(y,scale,over)),size:Math.round(N*scale/detail),silhouette};
    c.drawImage(sprite.art,sprite.x,sprite.y,sprite.size,sprite.size);
    c.restore();
    // Valid until the next avatar draw. Foreground cover uses this exact pose.
@@ -516,3 +522,33 @@ const avatar=(()=>{
 })();
 // Keep the rules usable by the headless challenge/replay tools without a canvas.
 if(typeof Run!=='undefined')Run.projectMuzzle=avatar.muzzle;
+
+
+// Each model shares the same voxel pitch and axis as the articulated pilot.
+function prototypeModel(i,hot=false){
+ const k='laboratory/'+i+'/'+!!hot;
+ if(foundryCache.has(k))return foundryCache.get(k);
+ const v=new SS.Vol(22,34,23),D=0x122236,M=0x425a77,S=0xb6cbd4,T=lamp(parseInt(prototypes[i][3].slice(1),16)),edge=hot?0xf7913d:0x637c96;
+ const b=(...a)=>v.box(...a),cy=(...a)=>v.cyl(...a);
+ b(4,12,3,17,29,13,D);b(3,14,7,18,23,12,edge);b(6,21,12,15,26,15,S);
+ if(i===0){
+   for(let x of [2,15])b(x,3,5,x+4,19,12,M).box(x,4,13,x+3,15,14,edge);
+   cy(10,9,7,12,6,6,0xa75d26);cy(10,9,13,15,5,5,T);cy(10,9,16,17,3,3,S)
+ }else if(i===1){
+   for(let x of [4,10,16]){b(x,0,8,x+1,23,9,S);b(x-2,7,6,x+3,18,14,M);b(x-1,10,15,x+2,17,16,T)}
+ }else if(i===2){
+   cy(10,14,5,15,10,10,0x49367c);cy(10,14,16,17,9,9,T);cy(10,14,18,19,6,6,D);cy(10,14,20,20,3,3,T)
+ }else if(i===3){
+   for(let x of [5,16]){cy(x,11,9,11,5,10,S);cy(x,11,12,13,4,8,T);cy(x,11,14,15,3,5,M)}
+ }else if(i===4){
+   for(let x of [5,15])for(let j of [9,20]){cy(x,j,7,15,5,5,0xb53425);cy(x,j,13,15,4,4,T);cy(x,j,16,17,3,3,edge)}
+ }else if(i===5){
+   for(let j=0;j<4;j++)b(3+j*2,10-j*3,7+j*3,18-j*2,22-j*3,10+j*3,j%2?T:0x3385a9)
+ }else if(i===6){
+   for(let j=0;j<6;j++)b(2+j,12-j*2,7+j*2,19-j,21-j*2,8+j*2,j%2?T:0xd19446)
+ }else for(let x of [2,12]){
+   b(x,4,5,x+7,25,15,0x564785);b(x+1,3,8,x+6,6,13,T);b(x+2,9,16,x+5,23,17,T)
+ }
+ if(hot)for(let x of [0,18])b(x,5,4,x+3,25,8,edge).box(x,6,9,x+2,13,10,T);
+ foundryCache.set(k,v);return v
+}

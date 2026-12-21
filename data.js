@@ -221,6 +221,8 @@ function craftPreview(g,k,id){
 function kitList(g){
  const rows=[],add=(type,id,name,desc)=>rows.push([type,id,name,desc]);
  add('core',g.calibration??0,rigs[g.m][0]+' · '+rigs[g.m][1],rigs[g.m][6]+(g.calibration==null?'':' · '+['轻量','重甲','快装'][g.calibration]));
+ if(g.proto!=null){const r=prototypes[g.proto];add('proto',g.proto,r[0]+(g.recast?' · 改铸':''),r[1]+'。'+(g.recast?'已改铸':'冲撞金色工场改铸')+' · '+r[2])}
+ if(g.runes?.length)add('link',g.runes[0],linkInfo(g)[0],linkInfo(g)[1]+'。已发动 '+(g.linkProcs||0)+' 次');
  if(g.route>=0)add('evo',g.route,routes[g.route][0],routes[g.route][2]+'。'+routes[g.route][3]);
  if(g.syncMode!=null)add('sync',g.syncMode,syncArms[g.syncMode][0],syncArms[g.syncMode][1]+'。每 18 经验装填一次。已发动 '+(g.syncShots||0)+' 次');
  if(g.stance!=null)add('stance',g.stance,g.stance===0?finishers[g.m][0]:endMods[g.stance][0],g.stance===0?finishers[g.m][1]:endMods[g.stance][1]);
@@ -310,3 +312,76 @@ function segment(p,q,w){
 }
 
 
+
+// Prototype hardpoint and two linked modules. All identifiers are save stable.
+const prototypes=[
+ ['巷战弹珠','钢球撞墙弹射，第三次撞击爆破','撞墙迸出两枚飞刺','#ffbe60'],
+ ['缝城钉枪','走动布钉，绕回首钉收网，超时逐段放电','收网后留下高压雷区','#6bffdd'],
+ ['吞星炉','吸拢前方敌群，延时坍缩爆破','坍缩后向外推出冲击波','#d999ff'],
+ ['镜面回旋锯','掷出双锯，移动可改变回收轨迹','回程锯命中时溅射冰刺','#8deaff'],
+ ['巡游灯笼','每隔数秒向侧后方发射两盏追猎灯','灯弹落点埋下火种','#ff865d'],
+ ['冰脊列车','向前依次升起五段冰墙，切断追兵','冰脊末端向两侧分叉','#71caff'],
+ ['折光棱镜','射中首敌，折向最近两名敌人','折射终点碎成环形弹幕','#ffe89a'],
+ ['留影炮台','连续移动留下残像，停步令残像齐射','残像改用追踪弹并增至三座','#bcafff']
+];
+const localPrototype=[0,2,1,6,6,3,4,1,2,5,7,3];
+const links=[
+ ['霜印','冻住目标周围的追兵','#7bedff'],
+ ['热熔','留下持续燃烧的熔池','#ff8657'],
+ ['引力','将敌群拉向同一点','#d294ff'],
+ ['电弧','跳向近处三名敌人','#78ffce'],
+ ['蜂群','分裂三发追踪蜂弹','#ffd075'],
+ ['刃环','刀刃穿过目标飞回机体','#f8afd4']
+];
+const duets={
+ 1:['冰火沸腾','先冻结，再点燃脚下并炸开冰壳'],
+ 2:['冰川陷阱','聚拢敌群，冰封后向外炸出冰锥'],
+ 3:['超导雷暴','电弧跳过五敌，每次跳跃冰封附近敌人'],
+ 4:['霜蜂围猎','追踪蜂弹命中后展开冰区'],
+ 5:['碎冰返航','回旋刃返程击中霜印会炸出冰锥'],
+ 12:['熔核坍缩','吸入附近火池和地雷，转为一次大爆炸'],
+ 13:['电焊火花','沿连锁电弧逐个点燃敌人脚下'],
+ 14:['萤火蜂巢','追踪蜂命中时留下短时火池'],
+ 15:['赤轮车辙','回旋刃飞回途中铺出两道火带'],
+ 23:['磁暴牵引','电弧沿途把敌群拉向每个跳点'],
+ 24:['蜂群黑洞','蜂弹落地拉拢追兵，形成小型引力井'],
+ 25:['锯齿风眼','先聚怪，再从风眼飞出四枚折返锯'],
+ 34:['带电蜂群','蜂弹命中后放电到相邻敌人'],
+ 35:['双刃电缆','双刃折返并与机体连成切割电网'],
+ 45:['归巢母舰','锯刃开始折返时放出追踪子机']
+};
+const duetKey=(i,j)=>min(i,j)*10+max(i,j);
+function linkInfo(g){
+ const a=g.runes||[];
+ return a.length===2?duets[duetKey(...a)]:links[a[0]]
+}
+function protoCards(g){
+ const pinned=localPrototype[g.d],a=prototypes.map((_,i)=>i).filter(i=>i!==pinned);
+ const rand=draftRoll(g.seed+71*g.d+37*g.m);
+ return [pinned,...[0,1].map(()=>a.splice(Math.floor(rand()*a.length),1)[0])].map((id,i)=>
+ ['proto',id,prototypes[id][0],prototypes[id][1],['本区推荐 · 移速 +5%','重装 · 装甲 +8','快装 · 主炮间隔 −6%'][i]])
+}
+function linkCards(g,lv){
+ const first=g.runes?.[0],pool=links.map((_,i)=>i).filter(i=>i!==first);
+ const rnd=draftRoll(g.seed+g.m*77+lv*373+g.rerolled*883+(g.proto||0)*143);
+ return [0,1,2].map(()=>{
+   const i=pool.splice(Math.floor(rnd()*pool.length),1)[0],a=links[i],v=first==null?a:duets[duetKey(first,i)];
+   return ['link',i,v[0],v[1],first==null?'命中蓄能 · 冲刺加速':links[first][0]+' ＋ '+a[0]+' · 双重共鸣']
+ })
+}
+function nextAssembly(g){
+ const n=g.arm.filter(i=>isForge(g,i)).length,need=g.arm.filter(i=>!isForge(g,i));
+ if(need.length&&g.chips.length===4)return '芯片已满 · 保留现有组合，升级已装芯片';
+ if(need.length){
+   const a=need[0],c=recipes[a][0];
+   return '找 '+circuits[c][0]+' → '+(need.length>1&&recipes[need[1]][0]===c?'一芯双进化':recipes[a][1])
+ }
+ if(g.half>=0)return '下次组装 · '+[0,1].map(n=>addons[2*g.half+n][0]).join(' / ');
+ if(g.level<2)return '2 级选择实验武器 · 首件独立挂载';
+ if(g.level<3)return '3 级选择机体进化';
+ if(!n)return '4 级起选择武器前件';
+ if(n<2)return '8 级起装第二门副武器';
+ if(g.level<12)return '12 级更换底盘 · 15 级可选双炮联动';
+ if(g.level<15)return '15 级可选破阵齐射或伏击阵列';
+ return g.syncMode!=null?syncArms[g.syncMode][0]+' · '+(g.xp>=g.syncGoal?'已装填':'还差 '+(g.syncGoal-g.xp)+' 经验'):'双超武就绪 · 可继续探索街区'
+}

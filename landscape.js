@@ -535,7 +535,7 @@ function districtSurvey(c,g,bg){
  for(let w of g.walls){
    if(w.kind===5)continue;
    rect(c,w.x-3,w.y-3,w.w+6,w.h+6,'#acc8dd94');rect(c,w.x,w.y,w.w,w.h,'#101e2d');
-   const art=w.kind===6?localModel('tea'):w.kind===7?localModel('ship'):townProp(g.d,w.kind,w.id%3);
+   const art=w.kind===6?localModel('tea'):w.kind===7?localModel('ship'):townProp(g.d,w.kind,w.id%(g.d===0||g.d===6?5:3));
    drawFit(c,art,w.x+w.w/2,w.y+w.h/2,w.w,w.h+8)
  }
 }

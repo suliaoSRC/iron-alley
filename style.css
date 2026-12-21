@@ -2,7 +2,7 @@
 :root{--mint:#72f8eb;--sun:#ffbf4a;--slate:#99aec4;--line:#344b61;--top:env(safe-area-inset-top,0px);--bottom:env(safe-area-inset-bottom,0px)}
 #app{isolation:isolate;background:#07101c;width:min(100vw,57.5vh,560px);width:min(100vw,57.5dvh,560px);height:100dvh;overflow:hidden;position:relative;box-shadow:0 0 100px #0009;container-type:inline-size}
 #stage,#screen,.hero,.sheet,.overlay{position:absolute;inset:0;width:100%;height:100%}
-#stage{touch-action:none;display:block}#screen:empty{pointer-events:none}
+#stage{touch-action:none;display:block;image-rendering:pixelated}#screen:empty{pointer-events:none}
 button,input{font:inherit;color:inherit}button{appearance:none;font-weight:700;cursor:pointer;touch-action:manipulation;position:relative;border:1px solid #4c6175;background:#142334;border-radius:6px;padding:12px 14px;letter-spacing:.035em;min-height:44px;transition:filter .15s,transform .15s}button:hover{filter:brightness(1.14)}button:active{transform:scale(.975)}button:disabled{opacity:.52;cursor:default}
 input{min-width:0;border:1px solid #577182;background:#06131e;letter-spacing:1px;padding:12px 10px;flex:1;user-select:text;border-radius:5px}
 button:focus-visible,input:focus-visible{outline:2px solid var(--mint)}svg{width:23px;height:23px;stroke-linejoin:round;stroke-linecap:round;fill:none;stroke:currentColor;stroke-width:1.75;vertical-align:middle;flex:none}
@@ -239,3 +239,42 @@ button.mission{padding:4px 11px 5px 6px;gap:12px;background:linear-gradient(105d
  .dialog{padding:12px}
 }
 
+
+
+/* Flight map and equipment display. UI text stays on the display grid. */
+.archipelago{position:relative;aspect-ratio:350/602;width:min(100%,max(290px,calc((100dvh - 248px - var(--top) - var(--bottom)) * .5814)));margin:auto}
+.archipelago canvas{width:100%;height:100%;display:block;box-shadow:0 0 0 1px #274861}
+.archipelago button.landing{position:absolute;transform:translate(-50%,-50%);background:none;border:0;box-shadow:none;clip-path:none;padding:0;width:31%;height:14%;min-height:0}
+.archipelago button.landing:after,.archipelago button.landing:before{display:none}
+.archipelago button.landing:focus-visible{outline:2px solid var(--mint)}
+.landingCard{background:linear-gradient(105deg,#162a44,#0c1d32);border-left:3px solid var(--coast);padding:8px 9px;line-height:1.5}
+.landingCard img{float:right;width:58px;height:56px;object-fit:contain;image-rendering:pixelated}
+.landingCard b{color:var(--coast);font-size:16px}
+.landingCard p,.landingCard small{font-size:12px;margin:0}
+.kitSheet{display:grid;gap:9px;color:#eff7ff}
+.loadIndex,.rackline{display:flex;justify-content:space-between;align-items:center;font-size:14px;line-height:1.5}
+.loadIndex small,.rackline small,.slot small,.chips small{font-size:11px;color:#a2bcd0}
+.nextPart,.linkRow{font-size:13px;color:#ffdb88;border-left:3px solid #ffb94f;background:#382e24;padding:8px 10px}
+.linkRow{color:#a1ffe4;border-color:#54ddbf;background:#113339}
+.linkRow p,.kitSheet>p{font-size:12px;margin:3px 0}
+.fitting,.chips,.forgeRow{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.fitting>.slot,.chips>div,.forgeRow{background:#13273b;border:1px solid #35536e;padding:6px 2px;min-width:0}
+.slot{display:flex;align-items:center;gap:5px;min-width:0}
+.slot img{width:43px;height:43px;image-rendering:pixelated;object-fit:contain}
+.slot b{font-size:13px;display:block}
+.slot small,.empty small{display:block;margin-top:2px}
+.forgeRow{grid-template-columns:1fr 12px 1fr 12px 1fr;align-items:center;gap:0}
+.forgeRow.made{background:linear-gradient(95deg,#14283e 45%,#3b3222);border-color:#896c43}
+.forgeRow .slot,.chips .slot{display:grid;gap:1px;text-align:center;justify-items:center}
+.forgeRow .slot img{width:44px;height:42px}
+.forgeRow.made>.slot:last-child b{color:#ffcd70}
+.slot.missing small{color:#ff956c}
+.slot.missing img,.future img{filter:grayscale(.91);opacity:.58}
+.forgeRow.vacant{display:flex;justify-content:center;min-height:47px;color:#96b6cc;font-size:13px}
+.forgeRow.vacant .slot{display:flex;gap:10px}
+.forgeRow i{font:bold 18px monospace;color:#77ded7}
+.chips{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.chips .slot b{font-size:11px}
+.chips .slot img{width:34px;height:34px}
+.chips .empty{display:grid;place-content:center;color:#839eb2;text-align:center;border-style:dashed}
+@media(max-width:360px){.slot b{font-size:12px}.slot img{width:34px;height:34px}.chips .slot b{font-size:10px}.landingCard img{width:42px;height:48px}.landingCard p{font-size:11px}}
