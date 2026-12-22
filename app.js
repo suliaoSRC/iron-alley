@@ -94,12 +94,12 @@ function inventory(saved=false,tab=0){
    const i=g.arm[j];
    if(i==null)return '<div class="forgeRow vacant">'+(j===g.arm.length&&g.half>=0?cell('half',g.half,addons[2*g.half][1],'组装 '+addons[g.half*2][0]+' / '+addons[g.half*2+1][0]):'<span>＋　副炮位 '+(j+1)+'　·　'+(j?8:4)+' 级起可装配</span>')+'</div>';
    const [ch,n]=recipes[i],ok=isForge(g,i);
-   return '<div class="forgeRow '+(ok?'made':'')+'">'+cell('add',i,addons[i][0],'副武器')+'<i>+</i>'+cell('circuit',ch,circuits[ch][0],ok?'已装':'缺少芯片',ok?'':'missing')+'<i>›</i>'+cell('forged',i,n,ok?'已进化':'待锻造',ok?'':'future')+'</div>'
+   return '<div class="forgeRow '+(ok?'made':'')+'">'+cell('add',i,addons[i][0],'副武器')+'<i>+</i>'+cell('circuit',ch,circuits[ch][0],g.integrated===i?'专用内置':ok?'已装':'缺少芯片',ok?'':'missing')+'<i>›</i>'+cell('forged',i,n,ok?'已进化':'待锻造',ok?'':'future')+'</div>'
  }
  let top='<div class="loadIndex"><b>'+rigs[g.m][0]+' · LV.'+g.level+'</b><small>伤害 ×'+g.damage.toFixed(2)+'　主炮射速 ×'+g.rate.toFixed(2)+'</small></div>';
  const rune=linkInfo(g);
  let main='<div class="fitting">'+cell(g.route>=0?'evo':'core',g.route>=0?g.route:0,g.route>=0?routes[g.route][0]:rigs[g.m][1],g.stance==null?'主机 · '+rigs[g.m][1]:g.stance?endMods[g.stance][0]:finishers[g.m][0])+cell(g.proto!=null?'proto':'core',g.proto??0,prototypes[g.proto]?.[0]||'实验武器',g.recast?'已改铸':g.proto!=null?'实验挂载':'2 级解锁')+'</div>';
- main+='<div class="nextPart">'+nextAssembly(g)+'</div>'+gun(0)+gun(1);
+ main+='<div class="nextPart">'+nextAssembly(g)+'</div>'+gun(0)+gun(1)+(g.arm.length>2?gun(2):'');
  main+='<div class="rackline">芯片　'+g.chips.length+'/4<small>同名可强化　·　Ⅱ 级封顶</small></div><div class="chips">'+[0,1,2,3].map(j=>{
    const id=g.chips[j];return id==null?'<div class="empty">＋<small>空槽</small></div>':cell('circuit',id,circuits[id][0],g.tuned.includes(id)?'Ⅱ 强化':'Ⅰ')
  }).join('')+'</div>';
@@ -239,9 +239,9 @@ function book(view=0){
    const src=view===3?townProp(i,0).toDataURL():view===2?placeArt('work').toDataURL():itemPreview(view===0?'evo':'add',i,Math.floor(i/3));
    const text=view===0?rigs[Math.floor(i/3)][1]+' ＋ '+r[1]:view===1?r[1]+' ＋ '+r[2]:view===2?r[0]+' · '+r[6]:r[0];
    const desc=view===0?r[2]+'。'+weaponBook[i][0]+' · '+weaponBook[i][1]:view===1?r[3]+'。配 '+circuits[recipes[i][0]][0]+' → '+recipes[i][1]+' · '+recipes[i][2]:view===2?mods[i]:got.includes(i)?'已收入机库陈列架':'探索远处的街口，寻找发光模型';
-   return `<div class="panel catalog"><img alt="" src="${src}"><div><div class="row"><strong class="${got.includes(i)?'gold':''}">${name}</strong><small class="right">${got.includes(i)?'已发现':'未发现'}</small></div><p class="mint">${text}</p><p>${desc}</p></div></div>`
+   return `<div class="panel catalog"><img alt="" src="${src}"><div><div class="row"><strong class="${got.includes(i)?'gold':''}">${name}</strong><small class="right">${got.includes(i)?'已发现':'未发现'}</small></div><p class="mint">${text}</p><p>${desc}</p>${view===1?btn('focus:'+i,profile.focusGun===i?'✓ 已指定 · 取消':'指定这门副炮',profile.focusGun===i?'selected':''):''}</div></div>`
  }).join('');
- sheet('收藏图鉴　'+got.length+'/'+list.length,'<div class="stack">'+(view===1?btn('book:4','实验武器 8 件　·　双重共鸣 15 组','mint'):'')+items+'</div>','<div class="tabs">'+['进化','武装','改装','藏品'].map((s,i)=>btn('book:'+i,s,i===view?'selected':'')).join('')+'</div>')
+ sheet('收藏图鉴　'+got.length+'/'+list.length,'<div class="stack">'+(view===1?'<div class="banner">指定一门副炮<p>普通新局消耗 1 次重选，4 级必出该前件。下一次升级选对应武器，直到取消前每局生效。</p></div>'+btn('book:4','实验武器 8 件　·　双重共鸣 15 组','mint'):'')+items+'</div>','<div class="tabs">'+['进化','武装','改装','藏品'].map((s,i)=>btn('book:'+i,s,i===view?'selected':'')).join('')+'</div>')
 }
 function challenge(s=''){
  let args=parseCode(s),d=args?args[0]:profile.zone;
@@ -271,7 +271,7 @@ let pending=null;
 function start(d=profile.zone,m=profile.mech,s=Math.floor(rand()*4294967296),ch=false){
  if(!ch&&(!openZone(d)||!own(m)))return;
  if(stashed&&!ch){pending=[d,m,s,ch];dialog('menu',`<h2>上次战斗还未结束</h2><p>${districts[stashed.d][0]}　${clock(stashed.t)}　${rigs[stashed.m][0]}</p>${btn('resumeSaved','继续之前的战斗','primary')+btn('overwrite','放弃上局，重新出击')+btn('home','返回')}`);return}
- game=new Run(d,m,s,ch,profile.trait);
+ game=new Run(d,m,s,ch,profile.trait);focusMount(game,profile.focusGun);
  if(!ch){profile.zone=d;profile.mech=m;save();autoSave()}
  render.reset(game);play()
 }
@@ -309,7 +309,8 @@ const tacticInk={area:'#71f1d4',return:'#ffcf65',line:'#ff9f6a',guard:'#79bcff',
 function pick(){
  const g=game,lv=g.level+1,treasure=g.choice==='vault',scrap=g.choice==='salvage';
  autoSave();tone(565,1200,.21);
- const title=!scrap&&!treasure&&(lv===7||lv===11)?lv===7?'安装共鸣模块':'合成双重共鸣':lv===12&&!scrap&&!treasure?'永久改型 · 终式':scrap?(g.grafts.length===2?'重铸移植武器':g.grafts.length?'组装联动武器':'拆取精英武装'):treasure?'选择密库芯片':lv===2?'选择实验武器':lv===3?'选择进化形态':g.half>=0?'组装武器或选择强化':'选择一项升级';
+ const refit=g.choice==='refit';
+ const title=refit?refitTitles[g.patches]:!scrap&&!treasure&&(lv===7||lv===11)?lv===7?'安装共鸣模块':'合成双重共鸣':lv===12&&!scrap&&!treasure?'永久改型 · 终式':scrap?(g.grafts.length===2?'重铸移植武器':g.grafts.length?'组装联动武器':'拆取精英武装'):treasure?'选择密库芯片':lv===2?'选择实验武器':lv===3?'选择进化形态':g.half>=0?'组装武器或选择强化':'选择一项升级';
  const tagColor={local:'#ffca64',core:['#60e5ff','#79c5ff','#ffbd63'],evo:'#ffc366',add:'#ffbf58',half:'#7cd6ff',boost:'#79eac5',vault:'#e1acff'};
  const cards=g.cards(),order=cards.length===4?[3,0,1,2]:[0,1,2];
  const choices=order.map(i=>{
@@ -317,15 +318,15 @@ function pick(){
    const color=k==='proto'?prototypes[id][3]:k==='link'?links[id][2]:k==='graft'?graftBook[id][2]:k==='circuit'?(tag==='危险改装'?'#ff8868':'#bbaaff'):k==='core'?tagColor.core[id]:k==='evo'?tacticInk[tactics[id][1]]:tagColor[k]||'#84ffde';
    const forging=craftPreview(g,k,id);
    const picture=forging!=null?itemPreview('forged',forging):k==='local'?kitIcon(g.d).toDataURL():itemPreview(k,id,g.m,g.challenge?0:profile.paint);
-   const label=k==='evo'?routes[id][1]+' → '+formNames[id]:k==='half'?(tag==='已有合成芯片'?'芯片就绪 · ':'试装 · ')+familyTips[id]:k==='add'?tag:k==='boost'?'立即生效':tag;
+   const label=k==='evo'?routes[id][1]+' → '+formNames[id]:k==='half'?(tag==='指定图纸'?'指定 · ':tag==='已有合成芯片'?'芯片就绪 · ':'试装 · ')+familyTips[id]:k==='add'?tag:k==='boost'?'立即生效':tag;
    const text=k==='half'?'可组装'+desc:desc;
    return btn('choose:'+i,`<div class="itemart"><img src="${picture}" alt="${k==='evo'?formNames[id]:name}"></div><span class="iteminfo"><small>${label}</small><strong>${name}${k==='evo'?'<i class="tactic">'+tactics[id][0]+'</i>':''}</strong><span class="sub">${text}</span></span>`,'pick offer'+(k==='local'?' local':''),'style="--gear:'+color+'"')
  }).join('');
- const hint=treasure?'探索奖励　/　不消耗等级':lv===3?'已装 '+rigs[g.m][1]+'　·　图为过载形态':g.half>=0?'已持有 '+addons[g.half*2][1]+'　·　强化会保留前件':'战斗暂停　·　三选一';
+ const hint=refit?'改装 '+(g.patches+1)+'/3 · 选取后修复 6 点':treasure?'探索奖励　/　不消耗等级':lv===3?'已装 '+rigs[g.m][1]+'　·　图为过载形态':g.half>=0?'已持有 '+addons[g.half*2][1]+'　·　强化会保留前件':'战斗暂停　·　三选一';
  const details=cards[0][0]==='link'?'命中、击破蓄能 · 冲刺补半条':cards.some(v=>v[0]==='sync')?'双超武联动 · 满级后拾取经验装填':cards.some(v=>v[0]==='circuit')?'改装槽 '+g.chips.length+'/4　·　同名强化不占槽':hint;
- dialog('pick',`<div class="pickTitle"><small class="mint">${scrap?'猎装回收　/　'+(fittedLabel(g)||'本局可移植两件'): (treasure?'密库已开启':'LV.'+pad(lv))+'　/　'+details}</small><h2>${title}</h2></div>
+ dialog('pick',`<div class="pickTitle"><small class="mint">${scrap?'猎装回收　/　'+(fittedLabel(g)||'本局可移植两件'): (refit?'突破':treasure?'密库已开启':'LV.'+pad(lv))+'　/　'+details}</small><h2>${title}</h2></div>
  ${choices}
- ${scrap?'<p class="center">移植炮命中 4 次联动，合体只需 2 次</p>':!treasure&&lv>3?btn('reroll',g.rerolls?'重新抽取　× '+g.rerolls:'本局重选已用完','',g.rerolls?'':'disabled'):'<p class="center">本局持续生效</p>'}`)
+ ${scrap?'<p class="center">移植炮命中 4 次联动，合体只需 2 次</p>':!treasure&&!refit&&lv>3?btn('reroll',g.rerolls?'重新抽取　× '+g.rerolls:'本局重选已用完','',g.rerolls?'':'disabled'):'<p class="center">本局持续生效</p>'}`)
 }
 // Only three tightly cropped gameplay frames are retained. They never enter
 // the checkpoint or the profile, and are released with this trial.
@@ -620,6 +621,14 @@ function handle(act){
  case 'zone':map(n);break;
  case 'scout':scout(n);break;
  case 'drive':start(n,profile.mech,2451,true);game.trial=true;break;
+ case 'focus':{
+   const list=document.querySelector('[data-do="focus:'+n+'"]').closest('.stack');
+   profile.focusGun=profile.focusGun===n?null:n;save();
+   for(const el of list.querySelectorAll('[data-do^="focus:"]')){
+     const on=el.dataset.do==='focus:'+profile.focusGun;
+     el.classList.toggle('selected',on);el.textContent=on?'✓ 已指定 · 取消':'指定这门副炮'
+   }break
+ }
  case 'book':book(n);break;
  case 'rank':rank(n);break;
  case 'flag':challenge();break;
@@ -727,6 +736,25 @@ function fusionAudio(before,now,q=1){
  if(hit(7.28)){tone(470,104,.45,.036,'sawtooth');latchNoise(2100,.42,.22)}
  if(hit(7.77))tone(296,57,.17,.1,'triangle')
 }
+const combatMix=new WeakMap();
+function combatAudio(g,frame){
+ const last=combatMix.get(g)||{};combatMix.set(g,last);
+ const play=(at,key,interval)=>{if(!(at>frame)||at<(last[key]??-60)+interval)return false;last[key]=at;return true};
+ if(play(g.fireAt,'weapon',6)&&!g.salvo){
+   const k=g.fireTone;
+   if(k==='hammer'||k==='fire'){latchNoise(360,.125,.085);tone(154,46,.16,.07,'triangle')}
+   else if(k==='beam'||k==='ice'){tone(1250,290,.11,.027,'sine');tone(1880,710,.073,.014,'triangle')}
+   else if(k==='return'||k==='spool'){latchNoise(1340,.11,.048);tone(404,805,.066,.022,'triangle')}
+   else{tone(395,85,.072,.032,'triangle');latchNoise(1760,.049,.045)}
+ }
+ if(play(g.impactAt,'impact',5)){
+   if(g.impactTone==='ice'){tone(1610,1110,.09,.021);tone(2320,1440,.12,.012,'sine',.018)}
+   else if(g.impactTone==='heavy'){latchNoise(715,.117,.12);tone(218,52,.19,.083,'triangle');tone(109,37,.16,.06,'sine',.016)}
+   else{latchNoise(2440,.045,.04);tone(813,431,.048,.016,'triangle')}
+ }
+ if(play(g.breakAt,'break',7)){tone(141,34,.154,.064,'triangle');latchNoise(480,.104,.064)}
+ if(g.superAt>frame){tone(96,443,.23,.05,'triangle');tone(850,132,.37,.05,'triangle',.11)}
+}
 let gameRAF=0,paintDue=0;
 function loop(now){
  gameRAF=0;
@@ -766,8 +794,7 @@ function loop(now){
  if(g.linkAt>frame){tone(680,1340,.115,.035,'triangle');tone(966,440,.19,.026,'sine',.07)}
  if(g.lastDodge>frame*R){tone(520,1400,.16,.065,'sine');tone(780,1900,.13,.04,'triangle',.07)}
  else if(g.hp<prevHp)tone(185,32,.25,.095,'sawtooth');
- else if(g.kills>prevKills)tone(114,40,.16,.062,'triangle');
- else if(!g.salvo&&g.over<6.86&&g.burst>.05&&now-lastSound>145){tone(365,69,.09,.028,'square');lastSound=now}
+ combatAudio(g,frame);
  if((g.frame!==frame&&now+.6>=paintDue)||g.choice||g.result){
    const interval=1000/(settings.low?30:60);
    paintDue=now-paintDue>interval?now+interval:paintDue+interval;

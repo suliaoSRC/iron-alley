@@ -158,8 +158,9 @@ function instruments(c,g,W,H,top){
  const hp=red?'#ff7159':'#44e4b1';
  meter(c,43,top+39,238,10,g.hp/g.maxhp,hp,14);
  label(c,Math.ceil(g.hp)+' / '+g.maxhp,369,top+49,14,red?'#ff9974':'#d4fff1','right');
- label(c,g.syncMode!=null?(g.syncMode?'伏击':'破阵'):'LV.'+g.level,18,top+64,11,'#8bd0ff','left');
- meter(c,61,top+58,307,5,g.syncMode!=null?clamp(1-(g.syncGoal-g.xp)/18,0,1):g.level===15?1:(g.xp-thresholds[g.level-1])/(g.req-thresholds[g.level-1]),g.syncMode!=null&&g.xp>=g.syncGoal?'#ffdc61':'#58b4ff',0);
+ const refitting=g.level===15&&g.patches<3;
+ label(c,refitting?'改'+(g.patches+1):g.syncMode!=null?(g.syncMode?'伏击':'破阵'):'LV.'+g.level,18,top+64,11,'#8bd0ff','left');
+ meter(c,61,top+58,307,5,refitting?clamp(1-(g.req-g.xp)/[80,190,216][g.patches],0,1):g.syncMode!=null?clamp(1-(g.syncGoal-g.xp)/18,0,1):g.level===15?1:(g.xp-thresholds[g.level-1])/(g.req-thresholds[g.level-1]),g.syncMode!=null&&g.xp>=g.syncGoal?'#ffdc61':'#58b4ff',0);
  if(g.hurt>.3&&!g.trip.job?.ride){
    const a=.8*(g.hurt-.3);
    for(let j=0;j<3;j++){c.strokeStyle='rgba(255,68,27,'+a/(j+1)+')';c.lineWidth=9+j*9;c.strokeRect(0,0,W,H)}

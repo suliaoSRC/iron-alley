@@ -118,6 +118,7 @@ function kitModel(type){
 }
 function graftArt(i){return cachedArt('graft'+i,()=>miniature(graftVolume(i),-.65,32))}
 function itemPreview(type,i,m=0,paint=0){
+ if(type==='payload')type='circuit';if(type==='ultimate')type='proto';
  return cachedArt(['card',type,i,m,paint].join('_'),()=>{
    const canvas=surface(180,168),c=canvas.getContext('2d');
    const key=({link:['pulse','rocket','mag','storm','seek','blade'],sync:['jet','scope'],stance:['power','jet','armor'],core:['jet','armor','ammo'],boost:['power','ammo','armor','jet','cell','med'],

@@ -98,11 +98,27 @@ function forgeShape(id,hot=true){
  const cache=id+32*Number(hot);if(foundryCache.has(cache))return foundryCache.get(cache);
  const v=new SS.Vol(24,34,29),f=id>>1,odd=id%2;
  const black=0x101931,steel=0x475880,edge=0xb7d5e8;
- const col=[0xff883a,0x32a9ed,0xf0b622,0xb4d535,0x4ecbee,0xc270f0,0xef4a2d,0x637cff][f];
- const glow=lamp(hot?[0xffdf7a,0x77ffff,0xffda57,0xcaff91,0xbfffff,0xffa2ff,0xffa441,0xacbbff][f]:col);
+ const col=[0xff883a,0x32a9ed,0xf0b622,0xb4d535,0x4ecbee,0xc270f0,0xef4a2d,0x637cff,0xe0702d,0xc1323e,0x35b4a7,0x3e72ed,0xeeb438,0xa272db,0x129bd5,0x6d56bf][f];
+ const glow=lamp(hot?[0xffdf7a,0x77ffff,0xffda57,0xcaff91,0xbfffff,0xffa2ff,0xffa441,0xacbbff,0xffdb80,0xff9869,0x9effcc,0xb8f4ff,0xffed92,0xf3c7ff,0x67ffff,0xd2a6ff][f]:col);
  v.box(5,15,1,18,29,8,black).box(6,15,6,17,29,10,steel).box(8,21,10,15,30,13,col);
  const bar=(x,d,w=3)=>v.box(x,d,9,x+w,24,14,steel).box(x,d,14,x+w,19,15,edge).box(x,d,10,x+w,d+2,14,black).box(x+1,d,11,x+w-1,d,13,glow);
+ const disk=(x,y,r)=>v.cyl(x,y,8,14,r,r,black).cyl(x,y,14,17,r,r-1,col).cyl(x,y,17,20,r-3,r-3,edge).cyl(x,y,20,21,2,2,glow);
  switch(f){
+ case 8:bar(9,0,5);if(odd){for(let x of [5,18])disk(x,14,5)}else for(let y of [4,16])v.box(1,y,6,22,y+5,19,steel).box(2,y,17,21,y+3,20,col).box(5,y,20,18,y+1,20,glow);break;
+ case 9:for(let x of odd?[7,13]:[1,7,13,19])bar(x,odd?1:6);disk(11,21,8);if(!odd)v.box(1,8,15,22,11,18,col);break;
+ case 10:if(odd){bar(10,1);for(let i=0;i<6;i++)for(let x of [2*i,20-2*i])v.box(x,3+i*2,10,x+3,9+i*2,17,col).box(x,3+i*2,15,x+2,5+i*2,18,glow)}
+ else{disk(11,13,10);for(let j=0;j<8;j++){let x=Math.round(10+9*cos(j*TAU/8)),y=Math.round(12+10*sin(j*TAU/8));v.box(x,y,12,x+3,y+3,16,edge)}}break;
+ case 11:if(odd){bar(8,0,7);for(let d of [3,10,17])v.box(4,d,7,19,d+1,19,edge).box(6,d,10,17,d,17,glow)}
+ else for(let x of [5,17]){bar(x-1,2);disk(x,12,5);disk(x,23,5)}break;
+ case 12:if(odd){disk(11,18,9);for(let x of [3,18])v.box(x,4,8,x+2,16,25,steel).box(x,4,25,x+2,8,28,glow)}
+ else{bar(7,1,9);for(let x of [1,17])v.box(x,7,6,x+5,24,18,col).box(x,5,9,x+5,9,20,edge);disk(11,19,7)}break;
+ case 13:if(odd){for(let x of [5,17])for(let y of [8,21])disk(x,y,5)}
+ else{v.cyl(11,15,5,21,10,8,steel);disk(11,15,10);v.cyl(11,15,21,25,5,4,glow)}break;
+ case 14:for(let x of [2,17]){bar(x,1,4);v.box(x,4,12,x+4,9,odd?15:23,col).box(x,3,14,x+4,5,odd?17:25,glow)}
+ if(odd)for(let y of [4,10,16])v.box(1,y,15,21,y+2,17,edge).box(4,y,18,19,y,18,glow);
+ else bar(10,7);break;
+ case 15:if(odd){for(let y of [8,23])disk(11,y,8);bar(10,0)}
+ else{for(let x of [2,16])for(let y of [4,16])v.box(x,y,7,x+5,y+10,12,edge).box(x,y,12,x+5,y+2,13,glow);disk(11,14,6)}break;
  case 0:for(let x of [2,12])for(let h of [6,15])v.box(x,6,h,x+8,24,h+8,steel).box(x,5,h+1,x+8,6,h+7,black).box(x+2,4,h+2,x+6,5,h+6,glow).box(x+1,13,h+8,x+7,20,h+8,col);break;
  case 1:bar(4,2);bar(16,2);v.box(10,2,11,13,21,13,glow);for(let y=8;y<23;y+=5)v.box(3,y,15,20,y+1,19,col);break;
  case 2:case 7:for(let y=0;y<11;y++){const x=f===7?y:Math.abs(5-y)*2;for(let a of [x,21-x])v.box(a,2+y*2,8,a+2,6+y*2,15,col).box(a,2+y*2,15,a+2,5+y*2,16,glow)}
@@ -170,6 +186,10 @@ const avatar=(()=>{
    const tread=q===2||m===4;
    const sway=pose===1||pose===3?1:pose===2||pose===4?-1:0;
    const kick=over?fusionKick(over):0;
+   const recoil=slot=>{
+     const d=(loadout?.frame||0)-(loadout?.kick?.[slot]??-100);
+     return d<=0||d>10?0:4*min(1,(11-d)/8)
+   };
    const liftUp=curve(.13,.62)-curve(.91,1.16);
    const z=liftUp*9-curve(0,.135)*(1-curve(.135,.28))*3-3*kick+1.7*sin(12*(age-1.16))*curve(1.16,1.24)*(1-curve(1.24,1.5));
    const dab=age>0&&over>6.53?max(0,1-Math.abs(age-.51)*17)+kick*.64:0;
@@ -192,7 +212,7 @@ const avatar=(()=>{
      if(fold===1)return;
      const v=mech.rest[index],side=index===1?-1:1,leg=index===1||index===2;
      const step=leg?sway*side:0;
-     const piece=node(mech.core[index],mix(v[0],x,fold)+(index===5?1:index===6?-1:0)*lift*8,mix(-v[1]+step*4.2,f,fold),
+     const piece=node(mech.core[index],mix(v[0],x,fold)+(index===5?1:index===6?-1:0)*lift*8,mix(-v[1]+step*4.2,f,fold)-(index===5||index===6?recoil('main'):0),
        z+mix(v[2]+max(0,step)*3.5+(leg?0:Math.abs(sway)*.8),h,fold),mix(leg?side*.13:0,r,fold),mix(-step*.16,p,fold),b*fold);
      piece.sx=piece.sz=1-.71*curve(.37,.67);
 
@@ -208,7 +228,7 @@ const avatar=(()=>{
      const i=s===-1?8:9;
      const v=mech.rest[i],retract=curve(.21,.53),hinge=m===0&&s===-1;
      if(retract<1&&!kit.some(p=>p.from===i)){
-       const part=node(mech.core[i],mix(v[0],s*5,retract),mix(-v[1],-3,retract),
+       const part=node(mech.core[i],mix(v[0],s*5,retract),mix(-v[1],-3,retract)-recoil('main'),
          z+mix(v[2],10,retract),mix(hinge?-.54:0,s*.9,retract),
          mix(m===2?-.08:m===5&&s<0?.14:0,.9,retract),-s*retract);
        part.sx=part.sz=1-retract*.85;
@@ -225,7 +245,7 @@ const avatar=(()=>{
      limb(s<0?6:5,s*(tread?10:12),6,10,s*.15,.12,-s*1.25)
    }
    if(chassisUp&&fold<1){
-     const stage=forged.length,deploy=1-fold;
+     const stage=min(2,forged.length),deploy=1-fold;
      for(const s of leaves){
        const wing=style===1;
        const shell=node(frameShell(m,style),s*(wing?25:16)*deploy,wing?-14:style===2?s*sway*4:0,
@@ -246,7 +266,12 @@ const avatar=(()=>{
      const dock=m===2?27:m===1?22:18,height=m===2?36:42;
      const id=arm[i],hot=forged.includes(id),custom=hot||id>=8;
      const size=hot?1.18:1;
-     const pod=node(custom?forgeShape(id,hot):gear[24+id],s*(dock+(hot?6:0)+lift*14-slide*(dock-13)),-4-lift*9-slide*9,
+     if(i===2){
+       const satellite=node(forgeShape(id,hot),-44-5*open,-21-recoil('aux2'),z+32+3*sin(t*4));
+       satellite.sx=satellite.sz=.99;
+       socket('aux2',satellite,4,13);continue
+     }
+     const pod=node(custom?forgeShape(id,hot):gear[24+id],s*(dock+(hot?6:0)+lift*14-slide*(dock-13)),-4-lift*9-slide*9-recoil('aux'+i),
        z+height+lift*8-slide*(height-(airborne?28:32)),s*(.13+lift*1.65),lift*.78);
      pod.sx=pod.sz=(.91-.18*slide)*size;
      if(custom){socket('aux'+i,pod,4,13);continue}
@@ -447,7 +472,7 @@ const avatar=(()=>{
    if(slot?.[0]==='@')return p[slot.slice(1)];
    if(slot==='wingL'||slot==='wingR')return slot==='wingL'?p.left||p.armL||p.gun:p.right||p.armR||p.gun;
    if(slot==='proto')return p.proto||p.gun;
-   if(slot==='aux0'||slot==='aux1')return p[slot]||p.armL;
+   if(slot==='aux0'||slot==='aux1'||slot==='aux2')return p[slot]||p.armL;
    if(g.active&&g.route===7&&Math.abs(delta)<=.01&&p.gun)return p.gun;
    if(slot==='route'&&p['route'+s]&&(!g.active||[3,6,7,8,12,15,21].includes(g.route)))return p['route'+s];
    if((g.m===2||g.route===21&&g.active)&&Math.abs(delta)>.01)return p[side]||p['route'+s]||p[s>0?'armR':'armL'];

@@ -25,6 +25,7 @@ function armVolley(g,e,i,j){
    return q
  }
  const ray=(p,d,w)=>g.beam(g,p,d*g.atk,w,s);
+ if(i>=16)return arsenalVolley(g,e,i,s,o,a,shot,ray,point);
  switch(i){
  case 0:case 1:{
    const count=o?(i?12:6):3;
@@ -88,10 +89,16 @@ function syncVolley(g){
  g.syncGoal=g.xp+18;g.syncShots=(g.syncShots||0)+1;g.syncAt=g.frame;
  for(let j=0;j<g.arm.length;j++)armVolley(g,e,g.arm[j],j);
  g.fx('ring',g.x,g.y,'#ffed85',122,.31);
- g.say(syncArms[g.syncMode][0]+' · 双炮联动',1.35);
+ g.say(syncArms[g.syncMode][0]+(g.arm.length>2?' · 三炮联动':' · 双炮联动'),1.35);
  return true
 }
+function focusMount(g,i){
+ if(!g.challenge&&!g.trial&&!g.practice&&Number.isInteger(i)&&addons[i]&&g.rerolls>0){
+   g.focusGun=i;g.rerolls--;g.say('指定图纸 · 4 级可选 '+addons[i][1])
+ }
+}
 function armStep(g){
+ runDevices(g);refitStep(g);
  if(g.syncMode===1){
    if(g.moving){g.syncHold=0;g.movedForSync=true}
    else if(g.movedForSync&&!g.dash&&++g.syncHold>=30&&syncVolley(g))g.movedForSync=false
@@ -571,7 +578,7 @@ function frontStep(g){
  }
 }
 function frontScore(g){
- return [g.motionCount?'战技 '+g.motionCount:'',g.uplink?.done?'空袭 '+(g.airShots||0):'',g.siege?'拆炮 '+g.siege.down+'/2':''].filter(Boolean).join('　')
+ return [g.ultimate!=null?refitSupers[g.ultimate][0]+' ×'+(g.superCount||0):'',g.reactions?'汽爆 '+g.reactions:'',g.motionCount?'战技 '+g.motionCount:'',g.uplink?.done?'空袭 '+(g.airShots||0):'',g.siege?'拆炮 '+g.siege.down+'/2':''].filter(Boolean).join('　')
 }
 class Run {
  constructor(d,m,seed,challenge,trait){
@@ -592,7 +599,7 @@ class Run {
  roll(){this.seq=(Math.imul(this.seq,1664525)+1013904223)>>>0;return this.seq/4294967296}
  say(note,t=2.3){this.note=note;this.noteT=t}
  fx(kind,x,y,c,r,t=.26,q={}){
- if(this.effects.length<150)this.effects.push({kind,x,y,c,r,t,max:t,...q})
+ if(this.effects.length<(['impact','pop','ring'].includes(kind)&&!q.heavy?123:150))this.effects.push({kind,x,y,c,r,t,max:t,...q})
  }
  spark(p,c,r=25){this.fx('pop',p.x,p.y,c,r,.32)}
  get canSummon(){
@@ -609,7 +616,7 @@ class Run {
  get active(){return this.over>0}
  get kit(){return this.route<0?rigs[this.m][1]:routes[this.route][0]}
  get time(){return this.endless?this.t-this.start:this.t}
- get req(){return this.level<15?thresholds[this.level]:472+80*(this.patches+1)}
+ get req(){return this.level<15?thresholds[this.level]:[552,742,958,1174][this.patches]}
  get color(){return this.active?'#ffd563':rigs[this.m][7]}
  get atk(){return this.damage*(this.active?1.7:1)}
  snapshot(light=false){return JSON.parse(JSON.stringify({...this,tape:light?undefined:this.tape,walls:null,effects:[],moving:false}))}
@@ -624,6 +631,7 @@ class Run {
  return g
  }
  cards(){
+ if(this.choice==='refit')return refitCards(this);
  if(this.choice==='salvage')return salvageCards(this);
  if(this.choice==='vault'){
    const list=expeditionGear.map(([name,desc],i)=>['vault',i,name,desc,'本局有效']);
@@ -641,9 +649,9 @@ class Run {
  let a=addons.map((_,i)=>i).filter(i=>i>>1===this.half&&!this.arm.includes(i));
  for(let j of a)list.push(['add',j,addons[j][0],isForge(this,j)?recipes[j][2]:addons[j][3]+' · 配'+circuits[recipes[j][0]][0],(isForge(this,j)?'合成 ':'可进化 ')+recipes[j][1]]);
  }else if(this.arm.length<(lv>=8?2:1)){
- let a=[0,1,2,3,4,5,6,7].filter(i=>!this.arm.some(v=>v>>1===i));
- const ready=a.find(i=>isForge(this,i*2)||isForge(this,i*2+1));
- for(let k=0;k<2&&a.length;k++){let i=k===0&&ready!=null&&!this.rerolled?a.splice(a.indexOf(ready),1)[0]:draw(a);list.push(['half',i,addons[i*2][1],addons[i*2][0]+' 或 '+addons[i*2+1][0],i===ready?'已有合成芯片':'武装前件'])}
+ let a=familyTips.map((_,i)=>i).filter(i=>!this.arm.some(v=>v>>1===i));
+ const ready=lv===4&&this.focusGun!=null&&!this.rerolled?this.focusGun>>1:a.find(i=>isForge(this,i*2)||isForge(this,i*2+1));
+ for(let k=0;k<2&&a.length;k++){let i=k===0&&ready!=null&&!this.rerolled?a.splice(a.indexOf(ready),1)[0]:draw(a);list.push(['half',i,addons[i*2][1],addons[i*2][0]+' 或 '+addons[i*2+1][0],lv===4&&i===(this.focusGun??-2)>>1?'指定图纸':i===ready?'已有合成芯片':'武装前件'])}
  }
  let pool=[['火力校准','全武器伤害 +10%'],['极速装填','主武器射速 +10%'],['装甲扩容','装甲上限 +10，补充 10 点'],['灵巧步态','移动速度 +6%'],['高效储能','过载充能速度 +10%'],['紧急焊补','立即回复 35 点装甲']].map((a,i)=>['boost',i,...a,'强化']).filter(v=>v[1]!==5||this.hp<this.maxhp);
  if(list.length===0){
@@ -663,6 +671,13 @@ class Run {
  choose(i){
  let card=this.cards()[i],before=this.arm.filter(i=>isForge(this,i));
  if(card&&this.tape&&!this.tape.base)this.tape.picks.push([this.choice,card[0],card[1]]);
+ if(this.choice==='refit'&&card){
+   const id=card[1];
+   if(!this.patches){this.half=-1;this.arm.push(id);this.integrated=id;forgeCheck(this,before)}
+   if(this.patches===1){this.payload=id;this.repairGoal=this.xp+30}
+   if(this.patches===2){this.ultimate=id;this.superNext=this.frame}
+   this.patches++;this.choice=false;this.heal(6);this.say('改装完成 · '+card[2]);return
+ }
  if(this.choice==='salvage'){if(card){salvageMount(this,card);forgeCheck(this,before)}return}
  if(card&&this.choice==='vault'&&this.trip.chip===-1&&this.trip.keys===2){
    const p=this.trip.sites.find(v=>v.k==='vault');
@@ -700,7 +715,7 @@ class Run {
  damageMe(n,reason){
  if(this.practice||this.hurt>0||this.frame<this.invulnerableUntil||this.hp<=0||this.bossDown&&!this.endless)return;
  if(this.chips.includes(6))n*=1.4;
- this.hurt=.75;this.hits++;this.hp=max(0,this.hp-Math.ceil(n*(this.trip.job?.cargo ? .75 : 1)*(.79+.028*this.depth)*(this.active?.75:1)*(this.endless?1+min(.6,this.round*.06):1)));
+ this.hurt=.75;this.hits++;if(this.payload===3)pullCluster(this,this,135,40,-9);this.hp=max(0,this.hp-Math.ceil(n*(this.trip.job?.cargo ? .75 : 1)*(.79+.028*this.depth)*(this.active?.75:1)*(this.endless?1+min(.6,this.round*.06):1)));
  this.reason=reason;this.fx('ring',this.x,this.y,'#ff6450',48,.25);
  if(!this.fuseBlown&&this.chips.includes(4)&&this.hp>0&&this.hp<=this.maxhp*.5){
    const value=this.tuned.includes(4)?40:20;
@@ -759,6 +774,9 @@ class Run {
    for(const e of this.mobs){
      if(e.hp<=0||e.wait>0||d.seen.includes(e.id)||lineDist(e,old,this)>e.r+21||!this.clear(this,e))continue;
      d.seen.push(e.id);
+     if(e.donor!=null&&this.warnings.some(w=>w.hunter===e.id)){
+       this.warnings=this.warnings.filter(w=>w.hunter!==e.id);e.cd=4;this.energy=min(100,this.energy+12);this.say('截断火控 · 能量 +12')
+     }
      if(e.core)e.rammed=true;
      if(e.raid)e.ramFrame=this.frame;
      this.hit(e,e.core?e.hp+1:((e.boss?55:38)+this.level*2)*this.atk);
@@ -901,10 +919,11 @@ class Run {
  if(chief&&chief.hp>0&&chief.hp<=chief.maxhp*(.7-(this.escorts||0)*.3)&&(this.escorts||0)<2&&!chief.lunge&&this.warnings.length<2){
    this.escorts=(this.escorts||0)+1;breachPack(this,true)
  }
- if(this.bossIn&&this.t>=this.next){for(let n=0;n<2&&this.mobs.length<9;n++)this.spawn(0);this.next+=15}
+ if(this.bossIn&&this.t>=this.next){for(let n=0;n<5&&this.mobs.length<12;n++)this.spawn(n===0?1:0);this.next+=10}
  return
  }
  if(this.t>=290&&!this.endless)return;
+ waveRush(this);
  // The front cuts across the current street. Make room for a lateral dodge.
  if(!this.endless&&this.t>99&&this.frame%1620===681&&!this.warnings.length&&!this.summonAt){
    const a=this.dir+((this.frame/1620|0)%2?-.28:.28),dx=cos(a),dy=sin(a);
@@ -917,10 +936,12 @@ class Run {
    const placed=this.convoy(cap);
    this.nextConvoy=this.time+(placed?(this.endless?18:28-min(9,w*2)):2)
  }
- if(this.t>42&&this.frame%(this.depth<3?405:480)===0&&!this.endless&&this.warnings.length<2){
+ if(this.t>42&&this.frame%(this.depth<3?405:480)===0&&!this.endless&&this.warnings.length<2&&
+    !this.mobs.some(v=>v.donor!=null&&v.hp>0&&dist(v,this)<200)&&
+    (this.depth<3||!this.warnings.length&&(!this.moving||this.frame%960!==0||!this.uplink?.done))){
    const p={x:this.x,y:this.y};
-   this.warn('spot',p,p,66,1.53,10,0,'封街空袭');
-   if(this.t>92&&this.moving&&(this.frame%960===0||this.depth<3)){
+   this.warn('spot',p,p,66,1.53,this.depth>=3&&this.moving?7:10,0,'封街空袭');
+   if(this.t>92&&this.moving&&this.depth<3){
      const a=this.dir+(this.d%2?.25:-.25),u={x:this.x+cos(a)*121,y:this.y+sin(a)*121};
      this.warn('spot',u,u,50,1.56,10,.16,'封街空袭')
    }
@@ -928,7 +949,7 @@ class Run {
  if(this.t>=this.next){
  let rate=[1.05,1.48,1.95,2.3,2.85,3.22,3.7,min(5,3+this.round*.3)][w];
  if(this.mobs.length<cap){
- let type=w===0||this.roll()<.73?0:w===1?1:1+Math.floor(this.roll()*min(9,w+this.depth+1));
+ let type=w===0||this.roll()<(w<2?.69:.55)?0:w===1?1:1+Math.floor(this.roll()*min(9,w+this.depth+1));
  this.spawn(type,false,false,this.t<12)
  }
  this.next=this.t+1/rate;
@@ -953,14 +974,18 @@ class Run {
    this.eliteTime=this.t+(placed?(this.endless?45:58):2)
  }
  }
- hit(e,n,proc=false){
+ hit(e,n,proc=false,direction,material='bolt'){
  if(!e||e.hp<=0||e.wait>0)return;
  if(this.chips.includes(3)&&((e.needle=(e.needle||0)+1)%(this.tuned.includes(3)?4:6)===0)){
    n+=42;this.fx('ring',e.x,e.y,'#fff2af',28,.19)
  }
  if(e.type===1&&!e.boss&&Math.abs(diff(angle(e,this),e.a))<.65)n*=.85;
  if(e.boss&&e.weak>0)n*=1.25;
- e.hp-=max(1,Math.round(n));e.flash=.09;this.charge=.45;
+ if(this.payload===5&&proc){
+   this.lockCount=e.id===this.lockId?this.lockCount+1:1;this.lockId=e.id;
+   if(this.lockCount%8===0){n+=52;material='hammer'}
+ }
+ e.hp-=max(1,Math.round(n));impact(this,e,n,direction??angle(this,e),material);e.flash=.09;this.charge=.45;
  if(this.runes?.length&&(proc||e.hp<=0))this.linkMeter=min(8,this.linkMeter+1);
  if(proc){this.hitCount++;if(this.mod)this.proc(e)}
  if(e.hp>0)return;
@@ -970,7 +995,8 @@ class Run {
    this.frenzyAt=this.frame;this.countUntil=this.frame+104;this.volleyPeak=this.killWindow.length
  }
  if(this.frame-this.frenzyAt<=59)this.volleyPeak=max(this.volleyPeak,this.killWindow.length);
- this.kills++;if(this.kills%96===0&&!this.endless)this.heal(4);this.spark(e,e.elite?'#ffaf47':'#ff7853',e.boss?120:e.elite?56:24);
+ this.kills++;if(this.kills%96===0&&!this.endless)this.heal(4);if(this.payload===0&&this.kills%12===0)splitRounds(this,e,10,'bolt',17);
+ if(e.hive&&e.hiveUntil>=this.frame)postShot(this,'turret',e,1,0,e.hive===2);
  if(e.boss){this.bossDown=true;return}
  if(e.raid)this.raidPoint(e);
  if(e.donor!=null&&this.loot.length<3)this.loot.push({kind:e.donor,x:e.x,y:e.y,seed:(this.seed+e.id*71771+this.d*8387)>>>0});
@@ -1002,13 +1028,15 @@ class Run {
  if(id===9){this.fire(this.last,this.aim,26,'bolt',365,1,false);this.modTimer=4}
  }
  area(p,r,n,slow=false){
- for(let e of this.mobs)if(e.hp>0&&dist(e,p)<r+e.r){this.hit(e,n);if(slow&&!e.boss)e.slow=1.9}
+ for(let e of this.mobs)if(e.hp>0&&dist(e,p)<r+e.r){if(slow)e.rime=this.frame+130;this.hit(e,n,false,angle(p,e),slow?'ice':'blast');if(slow&&!e.boss)e.slow=1.9}
  this.fx('ring',p.x,p.y,slow?'#85ecff':this.color,r,.22)
  }
  // Only the player owns weapon sockets. Chain hits, mines and distant emitters
  // keep the exact source point supplied by the simulation.
  muzzle(a,slot,k){
    const port=Run.projectMuzzle?.(this,a,slot);
+   (this.kick??={})[slot]=this.frame;
+   if(slot==='main'||this.fireAt!==this.frame){this.fireAt=this.frame;this.fireTone=k}
    if(port&&!port.lit){
      port.lit=true;
      const color=slot?.startsWith('@graft')?graftBook[Number(slot[6])][2]:k==='form'?weaponColor[this.route]:k==='fire'||k==='seek'?'#ff9b3d':k==='ice'?'#c1efff':this.color;
@@ -1022,7 +1050,7 @@ class Run {
  const origin=mounted?this.muzzle(angle(p,q),slot,'beam')||p:p;
  if(this.runes?.length&&mounted)this.linkMeter=min(8,this.linkMeter+1);
  this.fx('beam',origin.x,origin.y,this.color,r,.17,{ex:q.x,ey:q.y,wire});
- for(let e of this.mobs)if(lineDist(e,p,q)<e.r+r&&this.clear(p,e))this.hit(e,n)
+ for(let e of this.mobs)if(lineDist(e,p,q)<e.r+r&&this.clear(p,e))this.hit(e,n,false,angle(p,q),'beam')
  }
  zone(p,r,t,n,c){if(this.zones.length<28)this.zones.push({x:p.x,y:p.y,r,t,n,c,cd:0})}
  fire(p,a,n,k='bolt',v=430,pierce=0,proc=true,slot='main'){
@@ -1121,13 +1149,14 @@ class Run {
  for(let j=0;j<this.arm.length;j++){
    if(this.frame<(this.armClock[j]||0)||this.shots.length>112)continue;
    const id=this.arm[j];
-   this.armClock[j]=this.frame+Math.round([83,63,53,70,73,68,88,95,58,81,79,99,69,98,65,74][id]*(o?.68:1)/(this.chips.includes(8)?1.5:1));
+   this.armClock[j]=this.frame+Math.round([83,63,53,70,73,68,88,95,58,81,79,99,69,98,65,74,72,93,68,97,74,85,112,66,96,91,94,112,123,106,96,84][id]*(o?.68:1)/(this.chips.includes(8)?1.5:1));
    armVolley(this,e,id,j)
  }
  if(this.aux>0)return;
  this.aux=.92;
  // A single live component demonstrates the weapon family. Replacing it
  // with the completed module removes the provisional fire mode.
+ if(this.half>=8)this.fire(this,a,10,['hammer','bolt','spool','return','seek','ice','fire','seek'][this.half-8],378,1);
  if(this.half===0)this.fire(this,a,9,'seek',328);
  if(this.half===1)this.fire(this,a,10,'bolt',536,1);
  if(this.half===2)this.fire(this,a,7,'return',417,2);
@@ -1162,14 +1191,15 @@ class Run {
  }
  counterStrike(){
    if(this.hurt>0||this.hp<=0||this.trip.job?.ride||this.t<(this.lastDodge??-2)+1)return;
-   this.lastDodge=this.t;this.dodges=(this.dodges||0)+1;
+   if(this.payload===7)this.armClock=[];this.lastDodge=this.t;this.dodges=(this.dodges||0)+1;
    const p=this.trip.power;
+   if(this.dodges%3===0)this.heal(5);
    if(p)p.react=true;
    else{
      const e=this.nearest(this,295,true),a=e?angle(this,e):this.aim;
      for(let i of [-1,0,1])this.fire(this,a+i*.36,17,'seek',410,2,false)
    }
-   this.fx('ring',this.x,this.y,'#76fff1',99,.31);this.say('极限闪避 · '+(p?districtKits[this.d][0]:'反击齐射'),1.15)
+   this.fx('ring',this.x,this.y,'#76fff1',99,.31);this.say((this.dodges%3===0?'闪避修复 +5 · ':'极限闪避 · ')+(p?districtKits[this.d][0]:'反击齐射'),1.15)
  }
  // One swept capsule drives both the telegraph and the hit. Keep its endpoints
  // in the checkpoint so a reload during wind-up cannot retarget the player.
@@ -1261,7 +1291,8 @@ class Run {
  if(!e.lunge&&this.d!==0&&this.d!==5&&e.stun<=0&&e.cd>1)e.weak=max(e.weak,.15);
  }else{
  if(range>560){e.hp=0;continue}
- if(e.cd<=0&&range<155&&e.type>1&&e.type!==6&&this.warnings.length<2&&this.clear(e,this)){
+ if(e.donor!=null){if(e.cd<=0&&e.stun<=0&&range<200&&this.warnings.length<2&&this.clear(e,this))hunterAttack(this,e)}
+ else if(e.cd<=0&&range<155&&e.type>1&&e.type!==6&&this.warnings.length<2&&this.clear(e,this)){
  e.cd=3+this.roll()*2;
  const aim=liveMirror(this,e)||this;
  if(e.type===2||e.type===9)this.warn('spot',aim,aim,38,1.2,12);
@@ -1308,7 +1339,12 @@ class Run {
  if(q.form===7&&q.k==='bolt'&&q.t>.44)splitSting(this,q);
  for(let e of this.mobs)if(e.hp>0&&e.wait<=0&&Math.abs(q.x-e.x)<e.r+9&&dist(q,e)<e.r+8&&!q.seen.includes(e.id)){
  if(q.rehit){if(q.rehit[e.id]>this.frame)continue;q.rehit[e.id]=this.frame+9}
- this.hit(e,q.n,q.proc);
+ this.hit(e,q.n,q.proc,q.a,q.k);
+ if(q.nail)knock(this,e,q.a,q.nail===2?13:9,q.nail===2);
+ if(q.magnet)postShot(this,'mag',e,49,q.a,q.magnet===2,{target:e.id});
+ if(q.k==='ice')e.rime=this.frame+130;
+ if(q.back&&q.k==='return'&&this.m===0)knock(this,e,q.a,2);
+ if(q.k==='fire')steamHit(this,e);
  if(q.duet!=null||q.saw||q.candle||q.back&&e.rime)linkImpact(this,q,e);
  q.seen.push(e.id);if(q.k==='ice')e.slow=1.1;
  if(q.graft!=null||q.child!=null)graftImpact(this,q,e);
@@ -1329,7 +1365,7 @@ class Run {
  }
  }
  this.shots=this.shots.filter(q=>!q.dead);
- for(let z of this.zones){z.t-=dt;z.cd-=dt;if(z.cd<=0){this.area(z,z.r,z.n,z.c!=='#ff954b');z.cd=.45}}
+ for(let z of this.zones){z.t-=dt;z.cd-=dt;if(z.cd<=0){if(isFlame(z))for(const e of this.mobs)if(dist(e,z)<z.r+e.r)steamHit(this,e);this.area(z,z.r,z.n,!isFlame(z));z.cd=.45}}
  this.zones=this.zones.filter(z=>z.t>0)
  }
  gather(dt){
@@ -1340,7 +1376,7 @@ class Run {
  }
  this.gems=this.gems.filter(g=>!g.taken);
  if(this.level<15&&this.xp>=this.req)this.choice=true;
- if(this.level>=15&&this.patches<3&&this.xp>=this.req){this.heal(6);this.patches++}
+ if(!this.choice&&this.level>=15&&this.patches<3&&this.xp>=this.req)this.choice='refit';
  if(this.level<3&&this.t>=16&&this.frame%240===0)this.radar=1.5;
  if(this.t>46&&this.frame%1500===0)this.radar=2;
  if(!this.found&&dist(this,this.cache)<44){this.found=true;this.heal(18);this.energy=min(100,this.energy+15);this.radar=2;this.say('隐藏补给 · 装甲与能量恢复')}
@@ -1368,6 +1404,7 @@ class Run {
  if(t>0&&t%120>80&&this.frame%285===0)this.warn('spot',this,this,61,1.4,18)
  }
  if(!this.endless||this.time>=0)this.wave();
+ if(this.active&&Math.abs(this.over-7.55)<.008)this.area(this,106,22*this.atk);
  const priorX=this.x,priorY=this.y;
  this.moving=len(input.x,input.y)>.06;
  if(this.trip.job?.ride){this.dash=null;rideCable(this,dt)}else if(!this.drive(input)&&this.moving){
@@ -1526,7 +1563,7 @@ function formVolley(g,e){
  case 2:g.guard=.67;blast(gun,72,'hammer',0,560,1);fx(port(gun),ahead(150),'gas',21);break;
  case 3:blast(gun,10,'fire',.37*sin((i-3)*.53)**3*v.side,487,6);break;
  case 4:{
-   for(const z of g.zones)if(z.c==='#ff7733'&&z.t>.1&&dist(z,g)<76){shock(z,76,14);fx(z,z,'cinder',76);z.t=.02}
+   for(const z of g.zones)if(isFlame(z)&&z.t>.1&&dist(z,g)<76){shock(z,76,14);fx(z,z,'cinder',76);z.t=.02}
    blast(arm,26,'return',s*.065,471,4);if(!i)g.zone(g,50,1.5,7*atk,'#ff7733');break
  }
  case 5:if(!i){
@@ -1673,7 +1710,7 @@ function linkStep(g){
    case 5:rime(g,p,104);fan('return',3);break;
    case 12:{
      flame(p);let n=0;
-     for(const z of g.zones)if(z.t>0&&dist(p,z)<150&&g.clear(p,z)&&n<3){n++;z.t=0;z.cd=1;g.fx('arc',z.x,z.y,'#ffaa42',0,.22,{ex:p.x,ey:p.y})}
+     for(const z of g.zones)if(isFlame(z)&&z.t>0&&dist(p,z)<150&&g.clear(p,z)&&n<3){n++;z.t=0;z.cd=1;g.fx('arc',z.x,z.y,'#ffaa42',0,.22,{ex:p.x,ey:p.y})}
      pullCluster(g,p,129,8,15);g.area(p,63+n*16,(14+12*n)*g.atk);break
    }
    case 13:jumps(g,p,4,10,flame);break;
@@ -1699,6 +1736,7 @@ function railHit(g,q,dt){
  const side=!g.free(q.x+vx,q.y,3),top=!g.free(q.x,q.y+vy,3);
  q.a=side&&!top?Math.PI-q.a:top&&!side?-q.a:q.a+Math.PI;
  if(g.runes?.length)g.linkMeter=min(8,g.linkMeter+3);
+ if(q.forge===20)for(const s of [-1,1])g.fire(q,q.a+s*.42,13,'return',371,3,false,'field');
  q.n*=1.18;q.seen=[];g.fx('ring',q.x,q.y,'#ffcc73',30,.18);
  if(g.recast)splitRounds(g,q,2,'bolt',11,q.a+.44);
  return true
@@ -1711,6 +1749,7 @@ function sew(g){
  if(!closed&&f-a[0].at<350)return;
  for(let j=1;j<a.length+(closed?1:0);j++)g.beam(a[j-1],a[j%a.length],19*g.atk,9,'field');
  if(closed){
+   if(g.well&&dist(g,g.well)<205)g.well.end=g.frame;
    if(g.runes?.length)g.linkMeter=8;
    for(let m of g.mobs){
      let inside=false;
@@ -1808,4 +1847,231 @@ function takeBargain(g,p){
  g.relay=null;g.recast=true;g.temperAt=g.frame;g.fx('ring',v.x,v.y,'#ffba52',165,.54);
  g.say('改铸 · '+prototypes[g.proto][2],3.3);breachPack(g);
  return true
+}
+
+
+// Position snapshots only. Delayed attacks survive JSON checkpoints without closures.
+function postShot(g,kind,p,delay,a=0,hot=false,extra={}){
+ const tasks=g.devices??=[];
+ if(tasks.length<52)tasks.push({kind,x:p.x,y:p.y,due:g.frame+delay,a,hot,...extra})
+}
+function knock(g,e,a,steps,chain=false){
+ if(e.boss||e.wait>0)return;
+ const x=cos(a)*5,y=sin(a)*5,seen=new Set();
+ for(let j=0;j<steps;j++){
+   const oldX=e.x,oldY=e.y;
+   g.move(e,x,y,e.r*.78);
+   if(chain)for(const v of g.mobs)if(v!==e&&v.hp>0&&!seen.has(v)&&dist(v,e)<e.r+v.r+4){
+     seen.add(v);g.hit(v,24*g.atk,false,a,'hammer')
+   }
+   if(dist(e,{x:oldX,y:oldY})<3){
+     if(steps>=5)g.area(e,chain?81:54,(chain?39:24)*g.atk);
+     break
+   }
+ }
+}
+function arsenalVolley(g,e,i,s,o,a,shot,ray,point){
+ const d=dist(g,e),f=g.frame,cast=(k,p,t,z={})=>postShot(g,k,p,t,a,o,{s,...z});
+ switch(i){
+ case 16:shot(a,32,'hammer',496).nail=o?2:1;break;
+ case 17:shot(a,9,'seek',345).magnet=o?2:1;break;
+ case 18:
+   for(let j=o?-4:-2;j<=(o?4:2);j++)shot(a+j*.16,d<83?11:7,'bolt',422).t=.93;
+   if(o)g.zone(point(a,min(d,60)),48,1,9*g.atk,'#ff954b');break;
+ case 19:
+   shot(a,13);for(let j=1;j<(o?5:3);j++)cast('burst',e,7*j,{last:j===4,avoid:e.id});break;
+ case 20:Object.assign(shot(a,19,'spool',390,12),{hops:0,rehit:{}});break;
+ case 21:
+   ray(e,17,6);
+   if(o){pullCluster(g,point(a,min(d,32)),d+26,10,12);g.area(g,82,27*g.atk)}
+   else knock(g,e,a+Math.PI,min(9,Math.floor(d/6)));break;
+ case 22:
+   cast('saw',g,0,{dir:1});if(o)cast('saw',g,0,{dir:-1});break;
+ case 23:{
+   const charged=g.braced>=25;ray(point(a,288),charged?55:19,charged?18:6);
+   if(charged&&o)for(const b of [-.66,.66])g.beam(e,{x:e.x+cos(a+b)*160,y:e.y+sin(a+b)*160},35*g.atk,14,'field');break
+ }
+ case 24:{
+   const ammo=min(6,g.kills-(g.smelter||0));g.smelter=g.kills;ray(e,12,4);
+   g.area(e,44+ammo*6,(12+ammo*6)*g.atk);
+   if(o&&ammo)g.zone(e,55+ammo*3,1.58,9*g.atk,'#ff7733');break
+ }
+ case 25:ray(e,18,6);g.hack=f+68;break;
+ case 26:for(let j=0;j<(o?5:3);j++)cast('pulse',g,j*9,{radius:[48,96,144,96,48][j]});break;
+ case 27:
+   for(let j=0,n=o?5:3;j<n;j++){
+     const p={x:e.x+cos(a+TAU*j/n)*41,y:e.y+sin(a+TAU*j/n)*41};
+     if(g.clear(e,p))cast('mine',p,0)
+   }break;
+ case 28:
+   ray(e,18,6);cast('fence',e,2,{prev:o?g.pole:null});g.pole={x:e.x,y:e.y};break;
+ case 29:cast('wall',g,0);if(o)postShot(g,'wall',point(a,206),0,a+Math.PI,true);break;
+ case 30:e.hive=o?2:1;e.hiveUntil=f+180;shot(a,27,'seek',485);break;
+ case 31:ray(e,14,5);cast('echo',e,24,{target:e.id});if(o)cast('echo',e,50,{target:e.id});break
+ }
+}
+function runDevices(g){
+ const f=g.frame;
+ g.braced=g.moving?0:(g.braced||0)+1;
+ if(g.hack>=f&&g.warnings.length){
+   for(const w of g.warnings)if(w.t>0&&w.reason==='敌方火力'&&warningCovers(w,g)){
+     const hot=isForge(g,25);
+     if(!w.jammed){w.jammed=true;w.t+=.22;w.n*=.6}
+     if(g.dash||hot&&w.t<.22){
+       w.seized=true;g.hack=0;g.area(w,61,26*g.atk);splitRounds(g,g,hot?7:3,'seek',15);
+       g.say('窃频成功 · 反向锁定',1);break
+     }
+   }
+   g.warnings=g.warnings.filter(w=>!w.seized)
+ }
+ if(!g.devices?.length)return;
+ const current=g.devices;g.devices=[];
+ for(const p of current){
+   const {kind:k,a,hot:o}=p;
+   const age=f-p.due;
+   if(k==='mag'){const v=g.mobs.find(v=>v.id===p.target&&v.hp>0);if(v){p.x=v.x;p.y=v.y}}
+   if(age<0&&!(k==='mag'&&g.dash)){
+     if(k==='echo'&&age===-20)g.fx('ring',p.x,p.y,'#da9ffa',70,.38);
+     g.devices.push(p);continue
+   }
+   const offset=(b,d)=>({x:p.x+cos(b)*d,y:p.y+sin(b)*d});
+   const wire=(u,v,n,w=7)=>{if(dist(u,v)<351&&g.clear(u,v))g.beam(u,v,n*g.atk,w,'field')};
+   let keep=false;
+   switch(k){
+   case 'burst':{
+     const v=g.mobs.find(t=>t.hp>0&&t.wait<=0&&t.id!==p.avoid&&dist(g,t)<220&&g.clear(g,t))||g.nearest(g,267,true);
+     if(v){g.fire(g,angle(g,v),14,o?'seek':'bolt',432,0,true,p.s);if(p.last)g.area(v,48,18*g.atk)}break
+   }
+   case 'mag':g.area(p,68,36*g.atk);if(o)splitRounds(g,p,6,'bolt',13);break;
+   case 'saw':{
+     const b=a+p.dir*age*TAU/36,r=o?72+30*sin(age*.17):74;
+     p.x=g.x+cos(b)*r;p.y=g.y+sin(b)*r;
+     if(age%3===0&&g.clear(g,p))g.area(p,24,11*g.atk);
+     keep=age<71;break
+   }
+   case 'pulse':
+     g.fx('ring',p.x,p.y,'#ffcc74',p.radius,.21);
+     for(const e of g.mobs)if(Math.abs(dist(p,e)-p.radius)<32+e.r)g.hit(e,21*g.atk,false,angle(p,e),'hammer');break;
+   case 'mine':
+     if(age>128||age>=6&&g.nearest(p,50,true)){
+       g.area(p,54,19*g.atk,o);if(o)g.zone(p,47,1.1,5*g.atk,'#77edfc')
+     }else keep=true;break;
+   case 'fence':
+     if(age%13===0){
+       wire(p,g,10);if(p.prev){wire(p.prev,g,8);wire(p,p.prev,8)}
+     }keep=age<91;break;
+   case 'wall':
+     if(age%6===0){
+       const u=offset(a,age*3.5),x=sin(a)*58,y=-cos(a)*58;
+       if(!g.clear(p,u))break;
+       wire({x:u.x-x,y:u.y-y},{x:u.x+x,y:u.y+y},10,11);
+       if(o&&age%24===0)g.zone(u,36,.86,6*g.atk,'#ff954b')
+     }keep=age<60;break;
+   case 'turret':
+     if(age%20===0){
+       const v=g.nearest(p,228,true);
+       if(v)for(const j of o?[-.42,0,.42]:[0])g.fire(p,angle(p,v)+j,13,o?'seek':'bolt',398,1,false,'field')
+     }keep=age<59;break;
+   case 'echo':{
+     const v=g.mobs.find(e=>e.id===p.target&&e.hp>0);
+     if(o&&v&&dist(v,p)<167&&g.clear(v,p))knock(g,v,angle(v,p),min(14,Math.floor(dist(p,v)/5)));
+     g.area(p,72,32*g.atk);break
+   }
+   case 'drop':g.area(p,89,52*g.atk);break
+   }
+   if(keep&&g.devices.length<52)g.devices.push(p)
+ }
+}
+
+
+const refitTitles=['加装独立炮台','改写触发条件','装载决战指令'];
+function refitCards(g){
+ const j=g.patches,roll=draftRoll(g.seed+5187+211*j+g.route),pick=a=>a[Math.floor(roll()*a.length)];
+ if(j===0){
+   let a=addons.map((_,i)=>i).filter(i=>!g.arm.includes(i));
+   const cards=[];
+   for(let k=0;k<3;k++){
+     const pool=a.filter(i=>k===0?isForge(g,i):k===1?i>=16:true);
+     const i=pick(pool.length?pool:a);a=a.filter(u=>u!==i);
+     cards.push(['add',i,recipes[i][1],recipes[i][2],addons[i][0]+' · 自带专用芯片'])
+   }return cards
+ }
+ const t=j===1?refitKits:refitSupers,ids=t.map((_,i)=>i);
+ return [0,1,2].map(()=>{
+   const id=pick(ids);ids.splice(ids.indexOf(id),1);
+   return [j===1?'payload':'ultimate',id,...t[id],j===1?'本局持续触发':'立即启动 · 每 15 秒再发动']
+ })
+}
+function refitStep(g){
+ const f=g.frame;
+ switch(g.payload){
+ case 1:if(g.dash&&(f===g.dashStart||g.dash.left===1))g.zone(g,68,1.5,14*g.atk,'#77edfc');break;
+ case 2:if(g.braced>=30&&g.braced%60===30)jumps(g,g,2,26);break;
+ case 4:if(g.active&&g.moving&&f%19===0)postShot(g,'mine',g,0);break;
+ case 6:if(g.xp>=g.repairGoal){g.repairGoal=g.xp+30;g.heal(4);splitRounds(g,g,6,'seek',12)}break
+ }
+ if(g.ultimate==null||f<g.superNext)return;
+ const e=g.mobs.find(u=>u.elite&&u.hp>0&&u.wait<=0&&dist(u,g)<288)||g.nearest(g,282,true);
+ if(!e)return;
+ g.superNext=f+900;g.superCount=(g.superCount||0)+1;g.superAt=f;
+ const a=angle(g,e);
+ g.say('决战 · '+refitSupers[g.ultimate][0],1.1);
+ switch(g.ultimate){
+ case 0:for(const t of [0,14,29])postShot(g,'drop',e,t);break;
+ case 1:for(let i=0;i<12;i++)g.fire(g,a+i*TAU/12,49,'return',495,8,false,'field');break;
+ case 2:pullCluster(g,g,208,28,19);g.area(g,136,71*g.atk,true);break;
+ case 3:for(let j=0;j<6;j++)postShot(g,'turret',{x:g.x+cos(a+j*TAU/6)*112,y:g.y+sin(a+j*TAU/6)*112},0);break;
+ case 4:for(let j=-2;j<6;j++)postShot(g,'mine',{x:g.x+cos(g.dir)*j*37,y:g.y+sin(g.dir)*j*37},0,0,true);break;
+ case 5:for(let j=0;j<8;j++)postShot(g,'burst',g,j*6,a,true,{s:'main',last:j===7});break;
+ case 6:g.guard=2;g.warnings=g.warnings.filter(w=>w.reason!=='敌方火力');splitRounds(g,g,14,'return',22);break;
+ case 7:for(let j=0;j<4;j++){const b=a+j*TAU/4;postShot(g,'wall',{x:e.x-cos(b)*105,y:e.y-sin(b)*105},0,b,true)}break
+ }
+}
+function hunterAttack(g,e){
+ const h=angle(e,g),v=g.dir,at=(b,d)=>({x:g.x+cos(b)*d,y:g.y+sin(b)*d}),start=g.warnings.length;
+ e.cd=4;
+ switch(e.donor){
+ case 0:{const p=at(v,g.moving?57:0);g.warn('spot',p,p,60,1.12,14);break}
+ case 1:g.warn('ray',e,at(h,92),18,.96,14);break;
+ case 2:for(const s of [-1,1])g.warn('ray',at(h+s*.69,-108),at(h+s*.69,108),9,1.25,11);break;
+ case 3:for(let j=0;j<3;j++){const p=at(v,44*j);g.warn('spot',p,p,34,1,10,.25*j)}break
+ }
+ for(let i=start;i<g.warnings.length;i++)g.warnings[i].hunter=e.id
+}
+function waveRush(g){
+ if(g.endless||g.bossIn||g.summonAt)return;
+ const t=g.frame;
+ if(t%180)return;
+ const index=[90,165,225].findIndex(s=>t>=s*60&&t<s*60+960);if(index<0)return;
+ const side=(t/180)%2?1:-1,b=g.dir+side*1.24;
+ for(let i=0;i<9+index*2&&g.mobs.length<78;i++){
+   const r=186+(i%3)*24,a=b+(i%5-2)*.23;
+   if(g.free(g.x+cos(a)*r,g.y+sin(a)*r,16)&&g.spawn(i===0?1:i===1?[2,3,9][index]:i%4?0:5,false,false,false,{x:g.x+cos(a)*r,y:g.y+sin(a)*r})){
+     const u=g.mobs[g.mobs.length-1];u.wait=.57+i*.035;if(i>1)u.hp=u.maxhp=Math.ceil(u.hp*.55)
+   }
+ }
+}
+
+
+function isFlame(z){return z.c==='#ff954b'||z.c==='#ff7733'}
+function steamHit(g,e){
+ if(e.hp<=0||e.wait>0||!(e.rime>=g.frame))return;
+ e.rime=0;g.reactions=(g.reactions||0)+1;
+ const bonus=g.runes?.includes(0)&&g.runes.includes(1);
+ g.fx('ring',e.x,e.y,'#e8ffff',54,.28);
+ g.area(e,bonus?84:46,(bonus?26:12)*g.atk)
+}
+function impact(g,e,n,a,k){
+ const f=g.frame,dead=e.hp<=0,heavy=n>=35||k==='hammer'||dead&&(e.elite||e.core);
+ const cold=k==='ice'||e.rime>=f;
+ const ink=cold?'#76efff':k==='beam'?'#a2aaff':k==='return'?'#a9ffce':k==='fire'?'#ff713a':'#ffbc50';
+ if(g.impactAt!==f||heavy){g.impactAt=f;g.impactTone=cold?'ice':heavy?'heavy':k}
+ if(dead)g.breakAt=f;
+ if(!dead&&e.recoilAt>f-5&&!heavy)return;
+ e.recoilAt=f;e.recoilA=a;e.recoilPower=e.boss?1:heavy?5:3;
+ if(!dead&&!e.boss&&heavy)e.stun=max(e.stun,.05);
+ if(heavy&&f>=(g.kickAt??-12)+10){g.kickAt=f;g.kickAngle=a}
+ const digits=(heavy||e.elite)&&f>=(g.floatAt??-12)+9;
+ if(digits)g.floatAt=f;
+ g.fx('impact',e.x,e.y,ink,heavy?33:18,digits?.44:dead?.29:.17,{a,k,heavy,dead,damage:digits?Math.round(n):0,unit:e.boss?-1:e.type})
 }

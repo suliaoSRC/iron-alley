@@ -203,7 +203,7 @@ const recipes=[
  [5,'幽灵编队','两处残影从侧翼发射追踪弹']
 ];
 const familyTips=['追踪导弹','穿甲弹','回旋刃','近身雷','寒冰矛','磁力束','热射线','身后飞镖'];
-const isForge=(g,i)=>!!g.chips?.includes(recipes[i]?.[0]);
+const isForge=(g,i)=>g.integrated===i||!!g.chips?.includes(recipes[i]?.[0]);
 const partName=(g,i)=>isForge(g,i)?recipes[i][1]:addons[i][0];
 const finishers=[
  ['盾墙齐出','两面巨盾交叉折返'],['火龙吐息','近距离三股火焰穿透'],['蜂王锁杀','一轮六枚追踪导弹'],['雷霆折跃','连电沿敌群跳跃四次'],
@@ -224,6 +224,8 @@ function kitList(g){
  if(g.proto!=null){const r=prototypes[g.proto];add('proto',g.proto,r[0]+(g.recast?' · 改铸':''),r[1]+'。'+(g.recast?'已改铸':'冲撞金色工场改铸')+' · '+r[2])}
  if(g.runes?.length)add('link',g.runes[0],linkInfo(g)[0],linkInfo(g)[1]+'。已发动 '+(g.linkProcs||0)+' 次');
  if(g.route>=0)add('evo',g.route,routes[g.route][0],routes[g.route][2]+'。'+routes[g.route][3]);
+ if(g.payload!=null)add('payload',g.payload,...refitKits[g.payload]);
+ if(g.ultimate!=null)add('ultimate',g.ultimate,refitSupers[g.ultimate][0],refitSupers[g.ultimate][1]+' · 每15秒');
  if(g.syncMode!=null)add('sync',g.syncMode,syncArms[g.syncMode][0],syncArms[g.syncMode][1]+'。每 18 经验装填一次。已发动 '+(g.syncShots||0)+' 次');
  if(g.stance!=null)add('stance',g.stance,g.stance===0?finishers[g.m][0]:endMods[g.stance][0],g.stance===0?finishers[g.m][1]:endMods[g.stance][1]);
  if(g.half>=0)add('half',g.half,addons[g.half*2][1]+' · 前件',familyTips[g.half]+' → '+addons[g.half*2][0]+' / '+addons[g.half*2+1][0]);
@@ -370,6 +372,7 @@ function linkCards(g,lv){
  })
 }
 function nextAssembly(g){
+ if(g.level===15)return g.patches<3?'再拿 '+max(0,g.req-g.xp)+' 经验 · '+refitTitles[g.patches]:'决战指令 · '+(refitSupers[g.ultimate]?.[0]||'改造完毕');
  const n=g.arm.filter(i=>isForge(g,i)).length,need=g.arm.filter(i=>!isForge(g,i));
  if(need.length&&g.chips.length===4)return '芯片已满 · 保留现有组合，升级已装芯片';
  if(need.length){
@@ -385,3 +388,46 @@ function nextAssembly(g){
  if(g.level<15)return '15 级可选破阵齐射或伏击阵列';
  return g.syncMode!=null?syncArms[g.syncMode][0]+' · '+(g.xp>=g.syncGoal?'已装填':'还差 '+(g.syncGoal-g.xp)+' 经验'):'双超武就绪 · 可继续探索街区'
 }
+
+
+// One pair shares a mount. Recipe IDs stay stable for existing saves.
+const arsenalII=[
+ ['撞城钉','液压桩架','重锤','把目标打向墙壁，撞墙爆震',3,'拆楼机','击飞沿途撞伤敌群，撞墙碎甲爆裂'],
+ ['蜂巢磁雷','液压桩架','磁簇','黏附磁雷，冲刺可提前引爆',1,'连锁殉爆','磁雷爆开再散射六枚穿片'],
+ ['虎口霰炮','转膛框','阔口','近射五发，贴身弹丸加伤',8,'焚风扇','九发扇射，近身铺火'],
+ ['三拍手枪','转膛框','连发','三次点射分别寻找新目标',5,'蜂王点名','五次追踪，末发引爆锁定点'],
+ ['切墙轮','棘轮臂','轮刃','锯盘遇墙折返再切割',0,'分裂滚刀','每次撞墙沿反射方向甩出双刀'],
+ ['拖网枪','棘轮臂','锚爪','拉回目标，绳索割伤沿线敌人',6,'收网绞盘','拖拽整群，靠近机体时压碎'],
+ ['巡轨锯','离心机','环锯','锯盘绕身扫过两圈',7,'双星磨盘','两把对旋锯盘交替收缩扩张'],
+ ['聚光镜','离心机','透镜','短暂停步可把细光束聚成重炮',4,'日珥棱镜','停步重炮在目标处分叉折射'],
+ ['废铁抛射器','回收炉','压块','击杀蓄废铁，越多砸得越猛',9,'流星熔炉','消耗废铁后沿落点铺出熔池'],
+ ['窃频器','回收炉','天线','干扰敌方预警，冲刺穿入可反击',5,'叛变电台','接管预警并向敌群发射追踪弹'],
+ ['地层鼓','震源桩','鼓膜','震波由近及远依次击打三圈',2,'逆震潮','外圈折返再向内扫两圈'],
+ ['雷花弹','震源桩','弹仓','在敌人周围布三枚感应雷',1,'雪崩雷场','五枚感应雷起爆后铺设冻区'],
+ ['架线器','市电匣','电极','落下电极，移动拉出带电绊线',7,'三相输电','再连接前一根电极组成三角电网'],
+ ['焊墙车','市电匣','焊枪','横向火墙持续向前推移',2,'钢水闸门','两壁相向合拢，留下一道火线'],
+ ['寄生工蜂','黑匣翼','机蜂','给敌人打标，击杀后残骸自动开炮',0,'蜂房孵化器','残骸炮每轮发出三枚追踪弹'],
+ ['延迟快门','黑匣翼','计时器','标记落点，延迟再炸一次',6,'时差囚笼','拉回逃离落点的敌人，追加第二次爆炸']
+];
+for(const r of arsenalII){addons.push(r.slice(0,4));recipes.push(r.slice(4))}
+familyTips.push('液压冲击','近战速射','锯轮锚爪','绕身切割','回收反击','震波阵地','移动封锁','击杀接力');
+const refitKits=[
+ ['弹壳回收','每击破 12 台，从残骸向外射出钢针'],
+ ['疾行雪橇','冲刺起点和终点留下冰风暴'],
+ ['驻停电枢','站稳半秒后每秒电击最近两敌'],
+ ['盾裂反应','受伤后释放冲击波并推开敌群'],
+ ['超载布雷','合体期间移动时沿路埋雷'],
+ ['狙击校正','连续命中同一目标 8 次追加穿甲爆破'],
+ ['焊接无人机','每拾取 30 经验治疗 4 点并发射飞弹'],
+ ['借力打力','完美闪避后副炮全部立即装填']
+];
+const refitSupers=[
+ ['天坠','向附近精英优先投下三轮重击'],
+ ['闪刃','从机体向外扫射十二道穿透刃'],
+ ['磁暴','吸附附近敌人，再冻结震碎'],
+ ['环城','六座炮台向中心连射封街'],
+ ['霜径','沿行进方向铺满冻结地雷'],
+ ['追命','连续点杀八个目标，末击爆破'],
+ ['天幕','接管敌方预警，补盾并发射旋弹'],
+ ['审判','火墙十字推进，夹击前方目标']
+];
