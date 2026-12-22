@@ -261,6 +261,11 @@ const avatar=(()=>{
    }
    if(core&&q<0)place(m*3,-21,4,16,-.6);
    // Auxiliary weapons launch from their own shoulders, then slide into the dorsal rails.
+   if(loadout?.trip?.scoutGun!=null){
+     const id=loadout.trip.scoutGun;
+     const drone=node(forgeShape(id,isForge(loadout,id)),43+open*4,-19-recoil('aux3'),z+28+4*sin(4*t+.7));
+     drone.sx=drone.sz=.88;socket('aux3',drone,4,13)
+   }
    for(let i=0;i<arm.length;i++){
      let s=i?1:-1,slide=curve(.23+i*.04,.51+i*.04);
      const dock=m===2?27:m===1?22:18,height=m===2?36:42;
@@ -472,7 +477,7 @@ const avatar=(()=>{
    if(slot?.[0]==='@')return p[slot.slice(1)];
    if(slot==='wingL'||slot==='wingR')return slot==='wingL'?p.left||p.armL||p.gun:p.right||p.armR||p.gun;
    if(slot==='proto')return p.proto||p.gun;
-   if(slot==='aux0'||slot==='aux1'||slot==='aux2')return p[slot]||p.armL;
+   if(slot==='aux0'||slot==='aux1'||slot==='aux2'||slot==='aux3')return p[slot]||p.armL;
    if(g.active&&g.route===7&&Math.abs(delta)<=.01&&p.gun)return p.gun;
    if(slot==='route'&&p['route'+s]&&(!g.active||[3,6,7,8,12,15,21].includes(g.route)))return p['route'+s];
    if((g.m===2||g.route===21&&g.active)&&Math.abs(delta)>.01)return p[side]||p['route'+s]||p[s>0?'armR':'armL'];

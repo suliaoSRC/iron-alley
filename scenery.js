@@ -534,7 +534,7 @@ function cityFloor(g){
  c.imageSmoothingEnabled=false;
  const shade=districts[d][5],tone=districts[d][4];
  rect(c,0,0,size,size,shade);c.translate(LIMIT,LIMIT);
- if(g.trip.job){landscape(g,c,r);return cv}
+ if(g.trip.job){landscape(g,c,r);ruinGround(c,g);return cv}
  for(let i=0;i<6100;i++){
    const x=r()*size-LIMIT,y=r()*size-LIMIT,w=4+r()*23;
    rect(c,x,y,w,r()*4+1,r()<.57?'#badaff10':'#04142825')
@@ -798,7 +798,8 @@ function drawGuide(c,g,W,H,X,Y,top){
  const target=siege||fieldTarget(g);
  if(!target||g.boss&&t.pin<0||t.job?.ride)return;
  if(target.k==='job'&&dist(g,target)<([3,7,10].includes(g.d)?149:g.d===8?92:59))return;
- if(dist(g,target)<65)return;
+ if(target.k==='hunt'&&dist(g,target)<165)return;
+ if(dist(g,target)<65||target.slot!=null&&target.live&&dist(g,target)<285)return;
  const route=breadcrumbRoute(g,target);
  let l=0,prev=g,point=guideTurn(g,route,target);
  for(const v of route){l+=dist(prev,v);prev=v}
@@ -810,7 +811,7 @@ function drawGuide(c,g,W,H,X,Y,top){
  }
  const a=Math.atan2(dy,dx),px=g.x+X,py=g.y+Y;
  const factor=min((dx<0?px-40:W-40-px)/(Math.abs(dx)||.1),(dy<0?py-top-155:H*.736-py)/(Math.abs(dy)||.1));
- const scale=point!==target?min(factor,max(1,84/(len(dx,dy)||1))):factor;
+ const scale=point!==target?min(factor,max(1,128/(len(dx,dy)||1))):factor;
  const special=target===signalSite(g);
  const x=px+dx*scale,y=py+dy*scale,k=target.k,col=siege||special?'#ffd261':siteTypes[k][2];
  c.save();c.translate(Math.round(x),Math.round(y));

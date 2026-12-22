@@ -55,6 +55,7 @@ const expeditionGear=[
  ['再生蜂巢','每 12 秒修复 7 点装甲，立即修复 18 点']
 ];
 const siteTypes={
+ hunt:['搜索区','追踪机械蝶','#ffe975'],armory:['军械库','夺取外挂','#ffbf51'],depot:['驿站','获取冲刺冰轨','#62ffe0'],legend:['遗迹','解锁核心','#e2a4ff'],
  device:['街区机关','使用街区机关','#ffbd65'],
  job:['街区行动','完成行动，开启密库','#67ffe0'],
  relic:['街区藏品','触碰收藏 · 战役首次发现奖励 5 张工坊券','#ffe08a'],
@@ -117,8 +118,9 @@ function reveal(g){
    if(dist(p,g)<(p.k==='relic'?195:312))p.known=true
  }
 }
-function siteName(g,p){return p.k==='device'?p.name+' '+p.serial:p.k==='job'?jobName(g,p): p.k==='relic'?landmarks[g.d]+'模型':p.k==='work'?districts[g.d][6]:p.k==='vault'?districts[g.d][0]+'密库':siteTypes[p.k][0]}
+function siteName(g,p){if(p.k==='hunt')return p.name; if(p.slot!=null)return siteTypes[p.k][0]+' · '+p.name;return p.k==='device'?p.name+' '+p.serial:p.k==='job'?jobName(g,p): p.k==='relic'?landmarks[g.d]+'模型':p.k==='work'?districts[g.d][6]:p.k==='vault'?districts[g.d][0]+'密库':siteTypes[p.k][0]}
 function siteTip(g,p){
+ if(p.slot!=null||p.k==='hunt')return ruinTip(g,p);
  if(p&&p===signalSite(g))return '金圈累计 2.4 秒 · 空袭支援，04:42 自动拆一炮';
  if(p.k==='device')return streetRules[g.d][1]+' · '+(streetLock(g,p)||([3,9,10].includes(g.d)?'经过触发':'靠近松手'))
  const t=g.trip;
@@ -256,7 +258,7 @@ function guideTurn(g,route,target){
  return route[i]||target
 }
 function fieldTarget(g){
- const t=g.trip,p=t.sites[t.pin]||t.terrain?.items[t.pin-t.sites.length];
+ const t=g.trip,p=t.pin<0?null:surveyPoints(g)[t.pin];
  if(p&&(!p.done||p.k==='gate'))return p;
  if(g.boss||g.endless||t.pin===-2)return null;
  const uplink=signalSite(g);if(uplink)return uplink;
@@ -269,6 +271,7 @@ function discover(g,dt){
  const t=g.trip;
  if(!(g.frame%9))reveal(g);
  if(t.job)districtAction(g,dt);
+ ruinStep(g);
  if(t.job?.ride)return;
  t.warp=max(0,t.warp-dt);
  if(t.exit!=null&&dist(g,t.sites[t.exit])>52)t.exit=null;

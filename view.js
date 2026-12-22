@@ -238,7 +238,7 @@ class Renderer{
  this.W=390;this.H=390*cv.height/cv.width;this.c.setTransform(cv.width/390,0,0,cv.width/390,0,0)
  }
  floorFor(g){
- const key=[g.trip.ver,g.seed,g.d].join('/');
+ const key=[g.trip.ver,g.seed,g.d,!!g.trip.ruins].join('/');
  if(this.surfaceKey!==key){
    this.bg=g.trip.ver>=2?cityFloor(g):street(g.d);this.surfaceKey=key
  }
@@ -322,10 +322,19 @@ class Renderer{
  if(w.x+w.w+X < -48 || w.x+X>W+62||w.y+w.h+Y< -54||w.y+Y>H+148)continue;
  if(w.kind===5)continue;
  const front=w.y+w.h;
+ const landmark=g.trip.ruins?.find(p=>!p.done&&p.wall.x===w.x&&p.wall.y===w.y);
+ if(landmark){
+   const art=siteImage(g,landmark),width=Math.round(max(93,w.w+17)),height=Math.round(min(190,width*art.height/art.width));
+   const cx=Math.round(w.x+w.w*.5),ink=siteTypes[landmark.k][2];
+   contactShade(c,cx,front-12,width*.55,24);
+   if(!settings.low)glow(c,cx,front-height*.54,width*.93,ink+'65');
+   raise(front,()=>this.cover(art,cx-width*.5,front-height+4,width,height,g,sprite));continue
+ }
  if(w.kind===6||w.kind===7){
    raise(front,()=>this.cover(localModel(w.kind===6?'tea':'ship'),w.x,w.y-6,w.w,w.h+7,g,sprite));continue
  }
  if(w.kind!=null){
+   verge(c,g,w,raise);
    const cx=w.x+w.w/2,cy=w.y+w.h;
    const art=townProp(g.d,w.kind,w.id%(g.d===0||g.d===6?5:3));
    const width=w.w+19,height=min(w.h+80,max(w.h+12,Math.round(art.height*width/art.width)));
@@ -374,6 +383,7 @@ class Renderer{
      drawFit(c,graftArt(bay.part),x,y-17+Math.round(2*sin(t*6)),39,38)
    })
  }
+ if(!g.practice)ruinField(c,g,raise,visible);
  if(!g.practice)for(const p of g.trip.sites)if(visible(p)||p.k==='job'&&g.d===7)paintPlace(c,g,p,t,raise);
  for(let a of g.gems)if(visible(a)){
  gearSprite(c,a.v>1?40:39,a.x,a.y+1.3*sin(t*4+a.x),t*1.7+a.x,a.v>1?1.8:1.24)
@@ -417,6 +427,7 @@ class Renderer{
  }
  if(e.flash>.022&&!settings.low)c.filter=e.flash>.058?'brightness(2.4)':'brightness(1.45)';
  vox(c,e.boss?'bosses':'kaiju',e.boss?g.d:e.type,x,y+(e.type===8?10:0),-e.a,e.stun>0?2:Math.floor(t*5)%2,e.boss?1.37:e.elite?2:1.29);c.filter='none';
+ if(e.legend)tagPlate(c,'遗迹守卫',x,y-52,'#f4c1ff',12);
  if(e.donor!=null){
    const ink=graftBook[e.donor][2];
    glow(c,x+11,y-15,27,ink+'95');drawFit(c,graftArt(e.donor),x+11,y-15,32,35);
@@ -605,6 +616,7 @@ class Renderer{
  }
  if(g.frame-g.temperAt<166)msg='改铸 · '+prototypes[g.proto][2];
  if(g.frame-g.forgeAt<130)msg='超武锻成 · '+recipes[g.forgeId][1];
+ if(!g.reprise){const note=ruinNotice(g);if(note)msg=note;else if(g.frame-g.ruinAt<116)msg=g.note}
  if(danger)msg=danger;else if(stay)msg='留在安全区';else if(!msg)msg=streetTip(g);
  if(!e){
    const p=g.trip.power;

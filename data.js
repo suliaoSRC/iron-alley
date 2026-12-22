@@ -203,7 +203,7 @@ const recipes=[
  [5,'幽灵编队','两处残影从侧翼发射追踪弹']
 ];
 const familyTips=['追踪导弹','穿甲弹','回旋刃','近身雷','寒冰矛','磁力束','热射线','身后飞镖'];
-const isForge=(g,i)=>g.integrated===i||!!g.chips?.includes(recipes[i]?.[0]);
+const isForge=(g,i)=>g.integrated===i||g.trip?.scoutGun===i&&g.trip.ruins?.[2].done||!!g.chips?.includes(recipes[i]?.[0]);
 const partName=(g,i)=>isForge(g,i)?recipes[i][1]:addons[i][0];
 const finishers=[
  ['盾墙齐出','两面巨盾交叉折返'],['火龙吐息','近距离三股火焰穿透'],['蜂王锁杀','一轮六枚追踪导弹'],['雷霆折跃','连电沿敌群跳跃四次'],
@@ -224,6 +224,11 @@ function kitList(g){
  if(g.proto!=null){const r=prototypes[g.proto];add('proto',g.proto,r[0]+(g.recast?' · 改铸':''),r[1]+'。'+(g.recast?'已改铸':'冲撞金色工场改铸')+' · '+r[2])}
  if(g.runes?.length)add('link',g.runes[0],linkInfo(g)[0],linkInfo(g)[1]+'。已发动 '+(g.linkProcs||0)+' 次');
  if(g.route>=0)add('evo',g.route,routes[g.route][0],routes[g.route][2]+'。'+routes[g.route][3]);
+ if(g.trip.hunt?.found)for(let i=0;i<g.trip.hunt.found;i++){const h=g.trip.hunt;add('vault',i,searchLoot[i][0],i===0?'火力 +35% · 剩余 '+max(0,Math.ceil((h.hot-g.frame)/60))+' 秒':i===1?'护盾剩余 '+h.shield+' 层':searchLoot[i][1])}
+ if(g.trip.scoutGun!=null){
+   const id=g.trip.scoutGun;add(isForge(g,id)?'forged':'add',id,'军械库 · '+partName(g,id),isForge(g,id)?recipes[id][2]:addons[id][3])
+ }
+ if(g.trip.ruins?.[1].done)add('circuit',7,'驿站 · 冰轨','冲刺后沿途减速敌人，普通冲刺冷却缩短至 2.5 秒');
  if(g.payload!=null)add('payload',g.payload,...refitKits[g.payload]);
  if(g.ultimate!=null)add('ultimate',g.ultimate,refitSupers[g.ultimate][0],refitSupers[g.ultimate][1]+' · 每15秒');
  if(g.syncMode!=null)add('sync',g.syncMode,syncArms[g.syncMode][0],syncArms[g.syncMode][1]+'。每 18 经验装填一次。已发动 '+(g.syncShots||0)+' 次');
@@ -431,3 +436,23 @@ const refitSupers=[
  ['天幕','接管敌方预警，补盾并发射旋弹'],
  ['审判','火墙十字推进，夹击前方目标']
 ];
+
+
+const cityMemories=[
+ '停电的那一晚，九盏灯照着人群穿过后巷。最后一盏，挂在撤离队尾的机甲上。',
+ '炉底封着一枚手印。最后一班工人把护甲熔成了渡桥。',
+ '船舱里还压着旧船票。收件地址是海面下的一座城。',
+ '天线一直在接收同一段电波。信号传来的方向，是茶山。',
+ '矿工在晶体里藏了一个八音盒，凿开石壁，整座矿场都听见了。',
+ '风车倒转三圈，沙子下面露出一条早已消失的铁道。',
+ '茶楼老板每天给山下发一次报平安的电波，哪怕从未收到回音。',
+ '引航员烧光最后一桶油之前，把灯塔改接到了机甲电池上。',
+ '母树的光沿菌丝传到城里。那些停电后仍亮着的路灯，原来是花。',
+ '方舟里的种子还在休眠。温度一升高，雪地就会冒出第一片叶子。',
+ '飞船的坐标没有指向星空。它要去接回海底的幸存者。',
+ '水母的触须下，数千盏窗灯依次亮起。回程的船票终于有了用处。'
+];
+function memoryLabel(d){
+ const n=profile.ruinBook?.[d]||0;
+ return lostPlaces[d][0]+(n?' · 秘藏 '+(n-1)+'/3':' · 未收复')
+}

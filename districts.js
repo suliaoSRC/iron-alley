@@ -344,7 +344,7 @@ function districtTrip(g){
    place('box',z*cos(th),z*sin(th),!i)
  }
  place('drop',jitter(728),jitter(717));
- buildTerrain(g,points);
+ buildTerrain(g,points);planRuins(g,points);
  reveal(g);return t
 }
 // A dispatch number and a switch puzzle are choices. Do not reveal their
@@ -616,7 +616,7 @@ function buildTerrain(g,points){
  F.items.forEach((a,i)=>Object.assign(a,{k:'device',known:true,serial:i+1,done:false}))
 }
 function surveyPoints(g){
- return g.trip.terrain?g.trip.sites.concat(g.trip.terrain.items):g.trip.sites
+ return g.trip.terrain?g.trip.sites.concat(g.trip.terrain.items,g.trip.ruins||[],g.trip.hunt?.signal||[]):g.trip.sites
 }
 function removeSection(g,c){
  // A gate removes just its own obstacle. On long troughs split the wall at
@@ -632,6 +632,7 @@ function removeSection(g,c){
  g.walls=out
 }
 function restoreTerrain(g){
+ for(const p of g.trip.ruins||[])if(p.done)removeSection(g,p.wall);
  for(const a of g.trip.terrain?.items||[])if(a.open&&a.cut)removeSection(g,a.cut)
 }
 function streetLock(g,a){
@@ -791,4 +792,267 @@ function streetTip(g){
  }
  if(g.t>5&&g.t<9&&!g.boss)return streetRules[g.d][1];
  return ''
+}
+
+
+// A district has two salvage routes and a sealed local landmark. All geometry
+// comes from the reachable flood fill. Their random stream is separate from combat.
+const lostPlaces=[
+ ['九灯戏楼','灯市后巷','烟火作坊',13],['龙骨铸炉','吊炉区','淬火台',16],
+ ['搁浅鲸舟','沉箱湾','渔火码头',21],['落星天眼','静默带','漂移电场',28],
+ ['紫晶王冠','琥珀裂谷','碎晶廊',20],['赤沙风车','风蚀营地','暮色沙丘',18],
+ ['云间重檐','红枫坡','竹雾林',22],['极夜灯塔','鲸落滩','蓝冰仓',9],
+ ['萤火母树','花粉温室','发光沼泽',30],['冻土方舟','雪松谷','浮冰湾',8],
+ ['遗失的星舰','卫星墓园','蒸汽机坪',19],['深渊水母','珊瑚遗城','暗潮海沟',31]
+];
+const ruinSites=[
+ ['破门','冲刺撞入金锁，或松手破译 2 秒'],
+ ['引燃','在炉火范围内击破 5 敌'],
+ ['寻回','收回散落的三枚齿轮'],
+ ['追车','追上巡回的货运车'],
+ ['穿门','依次穿过三道光门，限时 12 秒'],
+ ['避雷','避开三轮落雷，留在阵地附近'],
+ ['夺回','击破守卫，回到核心领取遗物']
+];
+function planRuins(g,points){
+ const t=g.trip,d=g.d,roll=draftRoll(g.seed+2129*d+4136581);
+ const busy=[...t.sites,...t.terrain.items],list=t.ruins=[];
+ // Replace only ordinary buildings. Never take the wall belonging to a street puzzle.
+ const walls=g.walls.filter(w=>(w.kind<5||w.kind===6)&&len(w.x+w.w/2,w.y+w.h/2)>244&&
+   !t.terrain.items.some(a=>a.cut&&a.cut.id===w.id&&a.cut.kind===w.kind&&collision(a.cut.x+a.cut.w/2,a.cut.y+a.cut.h/2,4,w)));
+ const start=roll()*TAU;
+ for(let j=0;j<3;j++){
+   const theta=start+j*TAU/3,rad=[374,528,833][j],dest={x:cos(theta)*rad,y:sin(theta)*rad};
+   let best=Infinity,p=null,building;
+   for(let pass=0;pass<3&&!p;pass++)for(const w of walls){
+     if(list.some(a=>a.wall.x===w.x&&a.wall.y===w.y))continue;
+     const x=w.x+w.w*.5,y=w.y+w.h+48;
+     for(const q of points){
+       if(Math.abs(q.x-x)>125+pass*122||Math.abs(q.y-y)>175+pass*112||len(q.x,q.y)<224)continue;
+       const near=dist(q,{x,y}),sep=list.reduce((a,b)=>min(a,dist(b,q)),900);
+       if(sep<205)continue;
+       const score=near*2.8+dist(q,dest)*.6+Math.abs(rad-len(q.x,q.y))*.84+max(0,448-sep)*4;
+       if(score>=best||busy.some(b=>dist(b,q)<114-pass*15))continue;
+       best=score;p=q;building=w
+     }
+   }
+   if(!p)throw Error('no landmark '+d+'/'+g.seed+'/'+j);
+   const mode=j===2?6:j*3+Math.floor(roll()*3);
+   const site={...p,k:['armory','depot','legend'][j],slot:j,mode,known:false,done:false,wall:{...building},progress:0,
+     name:j===2?lostPlaces[d][0]:lostPlaces[d][1+j],nodes:[],route:[]};
+   // Sample a continuous, navigable trail backwards from its entrance.
+   let a={x:0,y:0},length=0,at=89;
+   const path=traceRoute(g,p);
+   for(const b of path){
+     const n=dist(a,b);
+     while(at<length+n-27){
+       const u=(at-length)/n;
+       if(u>=0)site.route.push({x:Math.round(a.x+(b.x-a.x)*u)||0,y:Math.round(a.y+(b.y-a.y)*u)||0,a:angle(a,b)||0});
+       at+=45
+     }
+     length+=n;a=b
+   }
+   // Keep the three playable markers on a path the walker can traverse.
+   const reverse=[...site.route].reverse();
+   for(const q of reverse)if(dist(p,q)>48&&(!site.nodes.length||dist(q,site.nodes[site.nodes.length-1])>62)){
+     site.nodes.push({x:q.x,y:q.y});if(site.nodes.length===3)break
+   }
+   if(site.nodes.length<3&&[2,4].includes(mode))site.mode=j===0?0:5;
+   if(site.mode===3)site.track=[{...p},...reverse.slice(0,5)];
+   for(let n=0;n<3;n++){
+     const bead=site.route[Math.floor((site.route.length-1)*n/2)];
+     if(bead)bead.beacon=true
+   }
+   list.push(site)
+ }
+ const scan=t.hunt={pool:[],next:0,found:0};
+ for(let n=0;n<18;n++){
+   const a=TAU*n/18,z=550+roll()*381,goal={x:cos(a)*z,y:sin(a)*z};
+   let q=null,best=Infinity;
+   for(const b of points){
+     const score=(b.x-goal.x)**2+(b.y-goal.y)**2;
+     if(score>=best||len(b.x,b.y)<455||list.some(v=>dist(v,b)<138)||busy.some(v=>dist(b,v)<104)||scan.pool.some(v=>dist(v,b)<155))continue;
+     q=b;best=score
+   }
+   if(q)scan.pool.push({...q})
+ }
+}
+function ruinPrize(g,p){
+ if(p.slot===0)return '外挂 '+addons[g.trip.scoutGun??lostPlaces[g.d][3]][0];
+ if(p.slot===1)return '冲刺回充加快，留下冰轨';
+ return '外挂进化，满甲满能'
+}
+function ruinTip(g,p){
+ if(p.k==='hunt')return '在虚线区找发光的机械蝶 · '+searchLoot[g.trip.hunt.found][1];
+ if(p.done)return '已打通 · '+ruinPrize(g,p);
+ if(p.slot===2&&g.trip.ruins.some(a=>a.slot<2&&!a.done))return '先修复金色军械库与青色驿站';
+ return (p.live?ruinSites[p.mode][1]:'松手启动 · '+ruinSites[p.mode][0])+'　'+ruinPrize(g,p)+(p.charged?' · 满星':'')
+}
+function ruinIndex(g,p){return g.trip.sites.length+g.trip.terrain.items.length+p.slot}
+function ruinTrack(g,p){
+ const path=p.track;
+ let u=(g.frame-p.live)/41%(2*(path.length-1));u=min(u,2*(path.length-1)-u);
+ const i=Math.floor(u),a=path[i],b=path[i+1]||a;
+ return {x:a.x+(u-i)*(b.x-a.x),y:a.y+(u-i)*(b.y-a.y)}
+}
+function ruinFinish(g,p){
+ const t=g.trip,slot=p.slot;
+ p.done=true;p.progress=1;delete p.live;
+ if(t.pin===ruinIndex(g,p))t.pin=-1;
+ removeSection(g,p.wall);g.radar=1.5;
+ if(p.charged){g.rerolls++;g.heal(10)}
+ if(!slot){t.scoutGun=lostPlaces[g.d][3];t.nextGun=g.frame}
+ if(slot===1)g.dashReady=g.frame;
+ if(slot===2){g.heal(g.maxhp);g.energy=100;g.reserve=50;g.area(p,170,140);if(t.hunt)t.hunt.next=g.frame+180}
+ g.fx('ring',p.x,p.y,siteTypes[p.k][2],172,.61);g.ruinAt=g.frame;
+ const seal=t.ruins[2];
+ if(slot<2&&t.pin===-1&&!t.ruins[1-slot].done){
+   const other=t.ruins[1-slot];other.known=true;t.pin=ruinIndex(g,other)
+ }
+ if(slot!==2&&t.ruins[0].done&&t.ruins[1].done){
+   seal.known=true;
+   if(t.pin===-1)t.pin=ruinIndex(g,seal);
+   g.say('双锁解除 · '+seal.name+' 已显现',3)
+ }else g.say(p.name+' · '+ruinPrize(g,p)+(p.charged?' · 重选+1':''),2.5)
+}
+function ruinGuard(g,p){
+ if(g.bossIn||g.mobs.length>=81)return;
+ let q=p.nodes.find(v=>dist(v,g)>48&&g.free(v.x,v.y,19))||p;
+ if(g.spawn([1,4,9,3][g.d%4],true,false,false,{x:q.x,y:q.y})){
+   const e=g.mobs[g.mobs.length-1];
+   e.hp=e.maxhp=245+g.level*19+g.depth*18;e.legend=true;e.wait=1.1;p.guard=e.id
+ }
+}
+function ruinStep(g){
+ const t=g.trip,L=t.ruins;if(!L||g.practice||g.endless||g.trip.job?.ride)return;
+ const f=g.frame;
+ if(t.hunt&&L[2].done&&!g.bossIn)searchStep(g);
+ if(t.scoutGun!=null&&f>=t.nextGun&&g.shots.length<96){
+   const e=g.nearest(g,249,true);
+   if(e){armVolley(g,e,t.scoutGun,3);t.nextGun=f+(L[2].done?86:139)}
+ }
+ if(L[1].done&&g.dash&&f%4===0)g.zone(g,34,.94,8*g.atk,'#77edfc');
+ for(const p of L){
+   if(p.done)continue;
+   const d=dist(g,p),i=ruinIndex(g,p),locked=p.slot===2&&(!L[0].done||!L[1].done);
+   if(!p.known&&!locked&&(d<205||!p.slot&&f===240||p.slot===1&&f===420)){
+     p.known=true
+   }
+   if(locked||g.bossIn)continue;
+   if(!p.live){
+     if(!p.charged)for(const b of p.route){
+       if(!b.beacon||b.taken||Math.abs(g.x-b.x)>31||dist(g,b)>31||!g.clear(g,b))continue;
+       p.known=true;b.taken=true;p.count=(p.count||0)+1;
+       g.scanAt=f;t.sparkSlot=p.slot;p.charged=p.count===3;
+       g.fx('ring',b.x,b.y,siteTypes[p.k][2],38,.3)
+     }
+     if(d>44||!g.clear(g,p)){p.progress=0;continue}
+     if(g.dash&&p.mode===0){ruinFinish(g,p);continue}
+     p.progress=g.moving?0:p.progress+1;
+     if(p.progress<23)continue;
+     p.live=f;p.progress=0;p.base=g.kills;p.n=0;p.mask=0;
+     if(t.pin===-1||t.pin===i)t.pin=i;
+     g.say(p.name+' · '+ruinSites[p.mode][1],2.1);g.scanAt=f
+   }
+   const age=f-p.live;
+   let ok=false;
+   switch(p.mode){
+   case 0:
+     if(d<45&&!g.moving)p.n++;
+     ok=p.n>=116||!!g.dash&&d<49;break;
+   case 1:
+     if(d<130)p.n+=g.kills-p.base;
+     p.base=g.kills;ok=p.n>=5;
+     if(!ok&&age%90===0&&d<185&&g.mobs.length<65)for(const q of p.nodes.slice(0,2))g.spawn(0,false,false,false,{x:q.x,y:q.y});break;
+   case 2:
+     for(let j=0;j<3;j++)if(!(p.mask&(1<<j))&&dist(g,p.nodes[j])<34&&g.clear(g,p.nodes[j])){
+       p.mask|=1<<j;p.n++;g.scanAt=f
+     }
+     ok=p.mask===7;break;
+   case 3:ok=age>45&&dist(g,ruinTrack(g,p))<34&&g.clear(g,ruinTrack(g,p));break;
+   case 4:
+     if(age>720){p.live=0;g.say('光门熄灭 · 回到驿站可重试');break}
+     if(dist(g,p.nodes[p.n])<35&&g.clear(g,p.nodes[p.n])){p.n++;g.scanAt=f}
+     ok=p.n===3;break;
+   case 5:
+     if(d>149){p.live=0;break}
+     if(age%94===0&&age<282){g.warn('spot',g,g,48,1.12,10,0,'驿站落雷');p.n++}
+     ok=age>=282;break;
+   case 6:{
+     if(!p.claimed&&d<255&&!g.mobs.some(e=>e.id===p.guard&&e.hp>0))ruinGuard(g,p);
+     ok=p.claimed&&d<51;break
+   }
+   }
+   if(ok)ruinFinish(g,p)
+ }
+}
+function ruinNotice(g){
+ const L=g.trip.ruins;if(!L||g.practice||g.bossIn||g.endless)return '';
+ for(const p of L){
+   if(p.done)continue;
+   const d=dist(g,p);
+   if(p.slot===2&&(!L[0].done||!L[1].done)){
+     if(d<76)return '双锁封存 · 寻找金色与青色足迹';
+     continue
+   }
+   if(!p.live){
+     if(d<64)return (p.mode===0?'冲撞或松手':'松手启动')+' · '+ruinPrize(g,p);
+     continue
+   }
+   if(d>326)continue;
+   if(p.mode===6&&p.claimed)return '守卫已破 · 返回紫色核心';
+   return ruinSites[p.mode][1]+[ ' '+Math.ceil((116-p.n)/60)+'秒',' '+p.n+'/5',' '+p.n+'/3','',' '+p.n+'/3 · '+Math.ceil((720-g.frame+p.live)/60)+'秒',' '+p.n+'/3',''][p.mode]
+ }
+ if(g.frame-g.scanAt<76&&g.trip.sparkSlot!=null){
+   const p=L[g.trip.sparkSlot];
+   if(!p.done)return p.charged?'集齐信标 · 完成探索额外重选 +1':p.name+' · 信标 '+p.count+'/3　集齐奖重选'
+ }
+ if((g.frame<205||g.frame>495&&g.frame<657)&&!L[0].done&&!L[1].done)return '金线领'+addons[lostPlaces[g.d][3]][0]+'　青线领冲刺冰轨';
+ if(g.trip.hunt?.signal&&dist(g,g.trip.hunt.signal)<217)return '搜索区 · 跟着机械蝶找发光藏箱';
+ return ''
+}
+
+
+const searchLoot=[['热核弹仓','35 秒内伤害 +35%'],['棱镜护盾','抵消接下来 3 次伤害'],['巨兽破译器','对首领伤害永久 +18%']];
+function searchStep(g){
+ const t=g.trip,h=t.hunt;
+ if(h.found>=3||g.frame<h.next)return;
+ if(!h.signal){
+   let q,best=-Infinity;
+   for(const p of h.pool){
+     if(p.used||!g.free(p.x,p.y,24))continue;
+     const row=Math.floor((p.y+LIMIT)/127.5),bit=Math.floor((p.x+LIMIT)/127.5);
+     const score=(t.scan[row]&(1<<bit)?0:1050)+min(994,dist(p,g))+min(540,dist(p,t.ruins[2]));
+     if(score>best){best=score;q=p}
+   }
+   if(!q)return;
+   q.used=true;
+   // Navigation ends at a reachable decoy point in the survey area.
+   const a=traceRoute(g,q),u=a.length>1?a[a.length-2]:g;
+   const d=min(123,dist(u,q)),v=angle(q,u);
+   let x=q.x,y=q.y;
+   for(let m=d;m>30;m-=10){
+     const i=Math.round((q.x+cos(v)*m)/20)*20,j=Math.round((q.y+sin(v)*m)/20)*20;
+     if(g.free(i,j,20)&&g.clear({x:i,y:j},q)){x=i||0;y=j||0;break}
+   }
+   // A very short last turn can put the box underneath the survey icon.
+   if(dist(q,{x,y})<100){
+     for(let i=0;i<16;i++){
+       const v=angle(q,g)+i*2.4;
+       const b={x:q.x+20*Math.round(cos(v)*6),y:q.y+20*Math.round(sin(v)*6)};
+       if(g.free(b.x,b.y,23)&&!footways(g).wide.some(w=>segment(q,b,w))){x=b.x;y=b.y;break}
+     }
+   }
+   h.goal={x:q.x,y:q.y};h.signal={x,y,k:'hunt',known:true,name:'寻宝 · '+searchLoot[h.found][0]};
+   if(t.pin===-1)t.pin=surveyPoints(g).indexOf(h.signal);
+   g.scanAt=g.frame;delete t.sparkSlot;g.say('机械蝶发现'+searchLoot[h.found][0]+' · 查看街区图',3)
+ }
+ if(dist(g,h.goal)>39||!g.clear(g,h.goal))return;
+ if(surveyPoints(g)[t.pin]===h.signal)t.pin=-1;
+ if(!h.found)h.hot=g.frame+2100;
+ if(h.found===1)h.shield=3;
+ const [name,reward]=searchLoot[h.found++];
+ g.ruinAt=g.frame;g.say(name+' · '+reward,3);
+ g.fx('ring',h.goal.x,h.goal.y,'#fff17c',125,.48);g.radar=2;
+ delete h.goal;delete h.signal;h.next=g.frame+60*55
 }

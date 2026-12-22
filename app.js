@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id),page=$('screen'),stage=$('stage'),render=new Renderer(stage),KEY='alley.fusion.1',CK=KEY+'.run';
 let game=null,mode='load',stick=null,input={x:0,y:0},keys=new Set,stashed=null,saveOK=true,soundCtx,lastSound=0,toastID,chosen=0,code='',record=null;
-const initProfile={clear:[],mech:0,zone:0,cash:0,paints:[0],paint:0,traits:[],trait:-1,book:[],gear:[],mods:[],keeps:[],log:[],lastID:'',last:null,settings:{sound:true,music:true,shake:true,low:false}};
+const initProfile={clear:[],mech:0,zone:0,cash:0,paints:[0],paint:0,traits:[],trait:-1,book:[],gear:[],mods:[],keeps:[],ruinBook:{},log:[],lastID:'',last:null,settings:{sound:true,music:true,shake:true,low:false}};
 function read(key){try{return JSON.parse(localStorage.getItem(key)||'null')}catch{saveOK=false;return null}}
 const profile=Object.assign({},initProfile,read(KEY)||read(KEY+'.prev')||{}),settings=profile.settings;
 function toast(t){$('toast').textContent=t;$('toast').style.display='block';clearTimeout(toastID);toastID=setTimeout(()=>$('toast').style.display='none',2300)}
@@ -134,7 +134,7 @@ function map(i=profile.zone,scroll=null){
  const board='<div class="archipelago"><canvas width="700" height="1204"></canvas>'+buttons+'</div>';
  const tip=allowed?(done?'已收复 · 可重访':'首通 · '+reward(i)):'先收复 '+d[2].map(n=>districts[n][0]).join(' 或 ');
  sheet('战役航图　'+profile.clear.length+'/12',board,
- '<div class="landingCard" style="--coast:'+d[4]+'"><img src="'+portrait(i)+'"><b>'+pad(i+1)+'　'+d[0]+'</b>　<small>'+tip+'</small><p>'+outings[i][0]+' · '+streetRules[i][0]+'　首领 '+d[1]+'</p><p class="mint">实验 '+prototypes[localPrototype[i]][0]+'　密库 '+districtKits[i][0]+'</p></div><div class="row">'+btn('zoneGear:'+i,'换机')+btn('scout:'+i,'勘察','mint')+btn('deploy:'+i,allowed?'出击 · '+rigs[profile.mech][0]:'尚未开放','primary grow',allowed?'':'disabled')+'</div>');
+ '<div class="landingCard" style="--coast:'+d[4]+'"><img src="'+portrait(i)+'"><b>'+pad(i+1)+'　'+d[0]+'</b>　<small>'+tip+'</small><p>'+outings[i][0]+' · '+streetRules[i][0]+'　首领 '+d[1]+'</p><p class="mint">实验 '+prototypes[localPrototype[i]][0]+'　密库 '+districtKits[i][0]+'<br>'+memoryLabel(i)+'　外挂 '+addons[lostPlaces[i][3]][0]+'</p></div><div class="row">'+btn('zoneGear:'+i,'换机')+btn('scout:'+i,'勘察','mint')+btn('deploy:'+i,allowed?'出击 · '+rigs[profile.mech][0]:'尚未开放','primary grow',allowed?'':'disabled')+'</div>');
  const el=page.querySelector('.archipelago'),c=el.firstChild.getContext('2d');
  c.scale(2,2);cityAtlas(c,i);
  const box=el.closest('.scroll');
@@ -228,7 +228,22 @@ function trade(type,n){
  profile[type]=main&&profile[type]===n?-1:n;
  save();workshop()
 }
+function recordRuin(g){
+ if(g.challenge||g.reprise||g.trial||g.practice||g.endless||!g.trip.ruins?.[2].done)return;
+ const pages=profile.ruinBook??={},stage=1+(g.trip.hunt?.found||0);
+ if((pages[g.d]||0)>=stage)return;
+ pages[g.d]=stage;save();autoSave()
+}
 function book(view=0){
+ if(view===5){
+   const done=Object.keys(profile.ruinBook||{}).length;
+   const cards=lostPlaces.map((a,i)=>{
+     const found=profile.ruinBook?.[i],id=a[3];
+     const tip=found?cityMemories[i]:'寻找'+a[1]+'和'+a[2]+'。'+recipes[id][2]+'。';
+     return '<div class="panel catalog"><img alt="" src="'+ruinArt(i,6).toDataURL()+'"><div><small>'+pad(i+1)+' / '+districts[i][0]+'</small><p class="gold">'+memoryLabel(i)+'</p><p>'+tip+'</p><p class="mint">'+addons[id][0]+' → '+recipes[id][1]+'</p>'+btn('zone:'+i,'查看街区')+'</div></div>'
+   }).join('');
+   return sheet('遗迹手册　'+done+'/12','<div class="stack"><div class="banner">沿金线与青线修复设施，挑战紫色遗迹守卫。追踪机械蝶，寻找三份秘藏。</div>'+cards+'</div>','','book:3')
+ }
  if(view===4){
    const lab=prototypes.map(([name,base,hot],i)=>'<div class="panel catalog"><img src="'+itemPreview('proto',i)+'"><div><b>'+name+'</b><p>'+base+'</p><p class="gold">改铸 · '+hot+'</p></div></div>').join('');
    return sheet('实验武器与共鸣','<div class="stack"><div class="banner">2 级三选一 · 额外挂载<p>夹击时，走进补给区或冲刺撞击金色工场。改铸会引来追兵，未装备街区武装时可借用 12 秒。</p></div>'+lab+duoGuide()+'</div>','','book:1')
@@ -241,7 +256,7 @@ function book(view=0){
    const desc=view===0?r[2]+'。'+weaponBook[i][0]+' · '+weaponBook[i][1]:view===1?r[3]+'。配 '+circuits[recipes[i][0]][0]+' → '+recipes[i][1]+' · '+recipes[i][2]:view===2?mods[i]:got.includes(i)?'已收入机库陈列架':'探索远处的街口，寻找发光模型';
    return `<div class="panel catalog"><img alt="" src="${src}"><div><div class="row"><strong class="${got.includes(i)?'gold':''}">${name}</strong><small class="right">${got.includes(i)?'已发现':'未发现'}</small></div><p class="mint">${text}</p><p>${desc}</p>${view===1?btn('focus:'+i,profile.focusGun===i?'✓ 已指定 · 取消':'指定这门副炮',profile.focusGun===i?'selected':''):''}</div></div>`
  }).join('');
- sheet('收藏图鉴　'+got.length+'/'+list.length,'<div class="stack">'+(view===1?'<div class="banner">指定一门副炮<p>普通新局消耗 1 次重选，4 级必出该前件。下一次升级选对应武器，直到取消前每局生效。</p></div>'+btn('book:4','实验武器 8 件　·　双重共鸣 15 组','mint'):'')+items+'</div>','<div class="tabs">'+['进化','武装','改装','藏品'].map((s,i)=>btn('book:'+i,s,i===view?'selected':'')).join('')+'</div>')
+ sheet('收藏图鉴　'+got.length+'/'+list.length,'<div class="stack">'+(view===3?btn('book:5','遗迹手册 · '+Object.keys(profile.ruinBook||{}).length+'/12　　查看秘藏','gold'):view===1?'<div class="banner">指定一门副炮<p>普通新局消耗 1 次重选，4 级必出该前件。下一次升级选对应武器，直到取消前每局生效。</p></div>'+btn('book:4','实验武器 8 件　·　双重共鸣 15 组','mint'):'')+items+'</div>','<div class="tabs">'+['进化','武装','改装','藏品'].map((s,i)=>btn('book:'+i,s,i===view?'selected':'')).join('')+'</div>')
 }
 function challenge(s=''){
  let args=parseCode(s),d=args?args[0]:profile.zone;
@@ -437,7 +452,7 @@ function streetMap(selection=-1){
  const canPin=!chosen.done||chosen.k==='gate';
  const desc=siteTip(g,chosen),manual=t.job&&t.keys<2&&[2,11].includes(g.d);
  const marks=sites.map((s,i)=>({s,i})).filter(a=>a.s.known);
- const selectedOrder=({i,s})=>s.done?4:i===t.pin?-1:s.k==='job'?0:s.k==='device'?1:2;
+ const selectedOrder=({i,s})=>s.done?4:i===t.pin?-1:s.k==='hunt'||s.slot!=null?0:s.k==='job'?1:s.k==='device'?2:3;
  marks.sort((a,b)=>selectedOrder(a)-selectedOrder(b));
  const active=marks.findIndex(a=>a.i===ix);
  show('atlas',`<section class="sheet survey infield">
@@ -445,7 +460,7 @@ function streetMap(selection=-1){
    <div class="chart"><canvas width="640" height="640" id="plan"></canvas>
    ${sites.map((v,i)=>v.known?`<button data-do="spot:${i}" style="left:${50+50*v.x/LIMIT}%;top:${50+50*v.y/LIMIT}%;--spot:${siteTypes[v.k][2]}" aria-label="${siteName(g,v)}" class="landpin ${v.done?'found':''} ${v===chosen?'marked':''}"><img alt="" src="${siteImage(g,v).toDataURL()}">${v.done?'<b>✓</b>':''}</button>`:'').join('')}
    <span class="where" style="left:${50+50*g.x/LIMIT}%;top:${50+50*g.y/LIMIT}%">你</span></div>
-   <div class="row between"><small>${t.terrain?"方灯 · "+streetRules[g.d][0]:"点地标查看"}</small><small class="mint">${t.job?outings[g.d][0]:"信标 "+t.keys+"/2"}</small></div>
+   <div class="row between"><small>${t.hunt?.next?'秘藏 '+t.hunt.found+'/3 · 寻找机械蝶':t.ruins?'遗迹 '+t.ruins.filter(p=>p.done).length+'/3 · 金＋青开紫锁':t.terrain?"方灯 · "+streetRules[g.d][0]:"点地标查看"}</small><small class="mint">${t.job?outings[g.d][0]:"信标 "+t.keys+"/2"}</small></div>
    <div class="places">${manual?btn('assist',t.job.hint?'关闭提示':'给我提示','gold'):''}${marks.map(({s,i})=>btn('spot:'+i,(s.done?'✓ ':i===t.pin?'追踪 · ':'')+siteName(g,s),i===ix?'selected':'')).join('')}</div>
    <div class="banner"><b style="color:${siteTypes[chosen.k][2]}">${siteName(g,chosen)}　${routeMetres(g,chosen)} m</b><p>${desc}</p></div>
    <div class="row">${btn('play',g.canSummon?'继续':'继续战斗','grow')+(g.canSummon?btn('summon','呼叫首领','gold'):'' )+btn('pin:'+ix,t.pin===ix?'取消追踪':canPin?'追踪目标':'已完成','primary grow',canPin||t.pin===ix?'':'disabled')}</div>
@@ -479,7 +494,7 @@ function settle(){
  if(profile.lastID===id&&profile.last){record=profile.last;resultScreen();return}
  let first=win&&!v&&!profile.clear.includes(d),prize=0;
  if(!v){
- prize=2*min(5,Math.floor(g.t/60))+(g.mod?3:0)+(win?10:0)+(first?20:0);profile.cash+=prize;
+ prize=2*min(5,Math.floor(g.t/60))+(g.mod?3:0)+(win?10:0)+(first?20:0)+(g.trip.ruins?.[2].done?8:0);profile.cash+=prize;
  if(win){
  addOnce(profile.clear,d);if(d===0)addOnce(profile.paints,1);if(d>=8)addOnce(profile.paints,d-6);
  let next=districts.findIndex((z,j)=>z[2].includes(d)&&openZone(j)&&!profile.clear.includes(j));
@@ -488,7 +503,7 @@ function settle(){
  }
  }
  record={id,d,m:g.m,mode:v,t:max(0,g.time),route:g.route,arm:[...g.arm],paint:ch?0:profile.paint,win,kills:g.kills,first,hits:g.hits,hp:g.hp/g.maxhp,remain:g.boss?g.boss.hp/g.boss.maxhp:1,code:g.code,prize,explored:g.trip.sites.filter(p=>p.done).length,chip:g.trip.chip,dodges:g.dodges||0,over:g.overCount,reason:g.reason};
- record.rams=g.rams||0;record.longest=g.longest||0;record.dashes=g.dashes||0;
+ record.buried=g.trip.hunt?.found||0;record.ruins=g.trip.ruins?.filter(p=>p.done).length||0;record.rams=g.rams||0;record.longest=g.longest||0;record.dashes=g.dashes||0;
  record.grafts=g.grafts.slice();record.ranks=g.ranks.slice();record.linkCount=g.linkCount||0;
  record.proto=g.proto;record.runes=g.runes;record.recast=g.recast;record.linkProcs=g.linkProcs||0;record.front=frontScore(g);record.chips=g.chips.slice();record.stance=g.stance;record.syncShots=g.syncShots||0;record.relays=g.relays||0;
  profile.lastID=id;profile.last=record;profile.log.unshift(record);
@@ -522,6 +537,7 @@ function resultScreen(){
  const r=record,title=r.mode===2?'无尽结算':r.win?r.mode===1?'挑战成功':profile.clear.length===12?'全城复明':r.d===11?'封锁解除':'街区已收复':'机甲受损';
  let detail=r.mode===2?'突破 '+Math.floor(r.t/120)+' 轮，战役奖励已保留。':r.win?r.first?'首通解锁 · '+reward(r.d):'已击败 '+districts[r.d][1]:'最后一击 · '+r.reason+'　'+districts[r.d][8];
  dialog('result',`<div class="center"><small class="mint">${districts[r.d][0]}　/　${rigs[r.m][0]}</small><h1>${title}</h1><div class="bigNumber gold">${nice(r.t)}</div>${r.win&&profile.clear.length===12&&!r.mode?'<div class="city">'+districts.map((d,i)=>'<i style="--row:'+i+';--clr:'+d[4]+';height:'+(20+i*31%45)+'px"></i>').join('')+'</div><p>十二街区重新亮起。英雄，欢迎回家。</p>':''}
+ ${r.ruins?'<p class="gold">'+(r.ruins===3?lostPlaces[r.d][0]+' · 秘藏 '+r.buried+'/3'+(r.mode?'':' · 已含奖励 8 券'):'遗迹 '+r.ruins+'/3 · 收复两处揭开地标')+'</p>':''}
  ${r.explored?'<p class="mint">探索 '+r.explored+' 处'+(r.chip>=0?'　·　'+chipName(r.d,r.chip):'')+'</p>':''}<p>击破 ${r.kills}　过载 ${r.over}　${r.mode?'':'工坊券 +'+r.prize}</p>
  ${r.longest||r.dashes?'<p class="gold">冲刺 '+r.dashes+'　撞破爆芯 '+r.rams+'　最高连锁 '+r.longest+'</p>':''}</div>
  ${r.grafts?.length?'<p class="mint center">'+fittedLabel(r)+'　联动 '+r.linkCount+' 次</p>':''}
@@ -753,6 +769,7 @@ function combatAudio(g,frame){
    else{latchNoise(2440,.045,.04);tone(813,431,.048,.016,'triangle')}
  }
  if(play(g.breakAt,'break',7)){tone(141,34,.154,.064,'triangle');latchNoise(480,.104,.064)}
+ if(g.scanAt>frame||g.ruinAt>frame){tone(470,1050,.15,.054,'triangle');tone(880,1430,.17,.036,'sine',.07);if(g.ruinAt>frame)tone(1240,1860,.26,.046,'sine',.16)}
  if(g.superAt>frame){tone(96,443,.23,.05,'triangle');tone(850,132,.37,.05,'triangle',.11)}
 }
 let gameRAF=0,paintDue=0;
@@ -764,6 +781,7 @@ function loop(now){
  let g=game,prevOver=g.overCount,priorCharge=g.over,prevHp=g.hp,prevKills=g.kills,prevMod=g.mod,frame=g.frame;
  while(acc>=R&&!g.choice&&!g.result&&(!g.practice||g.frame<1200)){g.step(input);acc-=R}
  if(g.bossIn&&!g.endless&&g.boss&&g.boss.stage!==lastStage){lastStage=g.boss.stage;tone(880,220,.39,.095,'triangle');tone(620,156,.35,.05,'sine',.14)}
+ recordRuin(g);
  if(!g.challenge&&!g.reprise&&g.trip.souvenir&&!profile.keeps.includes(g.d)){
     profile.keeps.push(g.d);profile.cash+=5;g.say('收藏 '+landmarks[g.d]+' · 工坊券 +5',3.4);save();autoSave()
  }

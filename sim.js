@@ -618,7 +618,7 @@ class Run {
  get time(){return this.endless?this.t-this.start:this.t}
  get req(){return this.level<15?thresholds[this.level]:[552,742,958,1174][this.patches]}
  get color(){return this.active?'#ffd563':rigs[this.m][7]}
- get atk(){return this.damage*(this.active?1.7:1)}
+ get atk(){return this.damage*(this.active?1.7:1)*(this.frame<this.trip?.hunt?.hot?1.35:1)}
  snapshot(light=false){return JSON.parse(JSON.stringify({...this,tape:light?undefined:this.tape,walls:null,effects:[],moving:false}))}
  static revive(o){
  const layout=o.trip?.ver>=2?(d,s)=>buildMap(d,s,o.trip.ver):buildMapLegacy;
@@ -714,6 +714,7 @@ class Run {
  }
  damageMe(n,reason){
  if(this.practice||this.hurt>0||this.frame<this.invulnerableUntil||this.hp<=0||this.bossDown&&!this.endless)return;
+ if(this.trip.hunt?.shield){this.trip.hunt.shield--;this.hurt=.75;this.fx('ring',this.x,this.y,'#b7fbff',96,.32);this.say('棱镜护盾 · 剩余 '+this.trip.hunt.shield+' 层');return}
  if(this.chips.includes(6))n*=1.4;
  this.hurt=.75;this.hits++;if(this.payload===3)pullCluster(this,this,135,40,-9);this.hp=max(0,this.hp-Math.ceil(n*(this.trip.job?.cargo ? .75 : 1)*(.79+.028*this.depth)*(this.active?.75:1)*(this.endless?1+min(.6,this.round*.06):1)));
  this.reason=reason;this.fx('ring',this.x,this.y,'#ff6450',48,.25);
@@ -752,7 +753,7 @@ class Run {
       this.frame>input.released&&speed>=.77&&!this.trip.job?.ride){
      this.dash={x:input.x/speed,y:input.y/speed,left:11,seen:[]};
      if(this.raid?.crate)this.dash.toCrate=aimedAtCrate(this,this.dash);
-   this.dashStart=this.frame;this.dashReady=this.frame+(this.chips.includes(7)?120:270);
+   this.dashStart=this.frame;this.dashReady=this.frame+(this.chips.includes(7)?120:this.trip.ruins?.[1].done?148:270);
    if(this.chips.includes(1))this.area(this,this.tuned.includes(1)?108:72,25*this.atk);
      this.invulnerableUntil=this.frame+15;this.dashes=(this.dashes||0)+1;
      this.fx('ring',this.x,this.y,'#83ffe7',45,.22)
@@ -981,6 +982,7 @@ class Run {
  }
  if(e.type===1&&!e.boss&&Math.abs(diff(angle(e,this),e.a))<.65)n*=.85;
  if(e.boss&&e.weak>0)n*=1.25;
+ if(e.boss&&this.trip.hunt?.found===3)n*=1.18;
  if(this.payload===5&&proc){
    this.lockCount=e.id===this.lockId?this.lockCount+1:1;this.lockId=e.id;
    if(this.lockCount%8===0){n+=52;material='hammer'}
@@ -989,6 +991,7 @@ class Run {
  if(this.runes?.length&&(proc||e.hp<=0))this.linkMeter=min(8,this.linkMeter+1);
  if(proc){this.hitCount++;if(this.mod)this.proc(e)}
  if(e.hp>0)return;
+ if(e.legend)this.trip.ruins[2].claimed=true;
  if(e.guardSite!=null)e.claimed=true;
  this.killWindow=(this.killWindow||[]).filter(f=>this.frame-f<60);this.killWindow.push(this.frame);
  if(this.killWindow.length>=8&&this.frame>=(this.countUntil||0)){
