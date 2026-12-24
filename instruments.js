@@ -208,17 +208,21 @@ function lowerDeck(c,g,W,H,stick,danger){
  const width=linked?270:extra?270:108;
  panelCut(c,195-width/2,y-23,width,22,'#071525de');
  const joint=g.joint,plan=joint&&tandemPlans[joint.id];
+ if(plan&&g.frame-g.braceHit<44){
+   label(c,'迎击 · 已挡伤',74,y-7,13,'#86ffe3','left');
+   label(c,g.bankAt===g.braceHit?'破甲弹 +1':'反击充能',316,y-7,12,'#fff397','right');return
+ }
  if(plan&&g.frame-g.comboAt<76){
    label(c,plan[2]+'  ×'+g.comboCount,74,y-7,13,plan[5],'left');
-   label(c,plan[3],316,y-7,12,'#fff9c8','right');
+   label(c,g.clutchAt===g.comboAt?'双炮追射':g.braceUntil>g.frame?'迎击盾 ×1':plan[3],316,y-7,12,'#fff9c8','right');
    meter(c,73,y-4,243,2,1-(g.frame-g.comboAt)/76,plan[5],0);
    return
  }
- if(plan&&joint.cool<=g.frame&&!flash&&(!linked||g.frame%240<146)){
+ if(plan&&joint.cool<=g.frame&&(!flash||riskPlan(joint.id))&&(!linked||riskPlan(joint.id)||g.frame%240<146)){
    const run=joint.id===0||joint.id===3,stop=joint.id===1||joint.id===4;
    const u=run?joint.charge/180:stop?joint.charge/64:joint.id===7?(g.kills-joint.last)/8:1;
    label(c,plan[2],74,y-7,12,plan[5],'left');
-   label(c,joint.prime?'接敌首发':stop&&u>=1?'松手急停':plan[3],316,y-7,12,u>=1?'#fff699':'#b7daf1','right');
+   label(c,joint.prime?'接敌首发':stop&&u>=1?'松手 0.3 秒':actionType(joint.id)===2?(g.dashWait?'冲刺冷却':'松手再推'):plan[3],316,y-7,12,u>=1?'#fff699':'#b7daf1','right');
    meter(c,146,y-13,94,5,min(1,u),plan[5],6);return
  }
  if(linked){

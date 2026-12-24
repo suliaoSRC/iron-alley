@@ -294,7 +294,30 @@ const circuits=[
 ];
 const upgrades=['改为每击破 5 敌，炸出一圈弹片','起点与终点的爆破半径增加 50%','改为每击破 4 敌延长 0.5 秒','改为每 4 次命中追加 42 点伤害','重新上膛，触发时修复 40 点装甲','冲刺结束发射八枚导弹','保留易伤，额外提高 25% 全武器伤害','恢复因超频损失的移动速度','恢复因供弹损失的主武器射速','常态每击破 10 敌，过载充能 +9'];
 function chipLabel(g,id){return circuits[id][0]+(g.tuned?.includes(id)?'Ⅱ':'')}
-const TAU=Math.PI*2, min=Math.min,max=Math.max,cos=Math.cos,sin=Math.sin,rand=Math.random,clamp=(n,l,h)=>min(h,max(n,l)),len=Math.hypot,dist=(a,b)=>len(a.x-b.x,a.y-b.y),angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x),diff=(a,b)=>Math.atan2(sin(a-b),cos(a-b)),pad=x=>String(x).padStart(2,'0'),clock=t=>pad(Math.floor(t/60))+':'+pad(Math.floor(t%60)),nice=t=>clock(t)+'.'+pad(Math.floor(t*100+.001)%100);
+// Combat arithmetic uses the same operations in the browser, WeChat and Node.
+// Reduce to [-pi/4, pi/4] before evaluating the even/odd power series.
+function unitWave(a,phase){
+ const q=Math.round(a*(2/Math.PI)),x=(a-q*1.5707963267948966)-q*6.123233995736766e-17;
+ const n=(q+phase)&3,t=x*x;
+ const v=n&1
+   ?1-t*(1/2-t*(1/24-t*(1/720-t*(1/40320-t*(1/3628800-t*(1/479001600-t*(1/87178291200-t/20922789888000)))))))
+   :x*(1-t*(1/6-t*(1/120-t*(1/5040-t*(1/362880-t*(1/39916800-t*(1/6227020800-t*(1/1307674368000-t/355687428096000))))))));
+ return n>=2?-v:v
+}
+function bearing(y,x){
+ const a=Math.abs(x),b=Math.abs(y);
+ if(!b)return x<0?Math.PI:0;
+ if(!a)return y<0?-Math.PI/2:Math.PI/2;
+ // Two half angles bound the series argument by tan(pi/16).
+ let z=b>a?a/b:b/a;
+ z/=1+Math.sqrt(1+z*z);z/=1+Math.sqrt(1+z*z);
+ const t=z*z;
+ let h=4*z*(1-t*(1/3-t*(1/5-t*(1/7-t*(1/9-t*(1/11-t*(1/13-t*(1/15-t*(1/17-t*(1/19-t*(1/21-t/23)))))))))));
+ if(b>a)h=Math.PI/2-h;
+ if(x<0)h=Math.PI-h;
+ return y<0?-h:h
+}
+const TAU=Math.PI*2, min=Math.min,max=Math.max,cos=a=>unitWave(a,1),sin=a=>unitWave(a,0),rand=Math.random,clamp=(n,l,h)=>min(h,max(n,l)),len=(x,y)=>Math.sqrt(x*x+y*y),dist=(a,b)=>len(a.x-b.x,a.y-b.y),angle=(a,b)=>bearing(b.y-a.y,b.x-a.x),diff=(a,b)=>bearing(sin(a-b),cos(a-b)),pad=x=>String(x).padStart(2,'0'),clock=t=>pad(Math.floor(t/60))+':'+pad(Math.floor(t%60)),nice=t=>clock(t)+'.'+pad(Math.floor(t*100+.001)%100);
 const D=34, LIMIT=1020;
 function seeded(n){return ()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296}}
 function makeCode(d,m,seed){return 'A'+d.toString(16).toUpperCase()+m+'-'+seed.toString(36).toUpperCase().padStart(7,'0')}
@@ -471,6 +494,36 @@ const tandemPlans=[
  [11,12,'熔炉星环','击破蓄能','熔渣化锯绕身，向外迸射火星','#ffba68']
 ];
 const planIndex=familyTips.map((_,i)=>tandemPlans.findIndex(p=>p[0]===i||p[1]===i));
+const actionTypes=[0,1,2,0,1,2,2,3];
+function actionType(id){return actionTypes[id]}
+const jointModes=[
+ ['蜂巢 · 标记击破留炮台','弹雨 · 扇射后定点轰炸'],
+ ['电网 · 旧脚印拉三角网','推墙 · 横向电墙向前扫'],
+ ['双锯 · 吸附后贴身旋切','磁轨 · 吸附后贯穿齐射'],
+ ['雷径 · 脚印依次埋雷','雷堡 · 脚下三雷封路'],
+ ['冰爆 · 冻结后引燃冰壳','冰棱 · 扇形冰刺贯穿'],
+ ['镜像 · 留影炮台夹攻','回射 · 残影发射追踪弹'],
+ ['破壁 · 锯盘撞墙反弹','冲锤 · 撞钉后震波追击'],
+ ['星环 · 旋锯向外喷火','熔井 · 引力井持续聚敌']
+];
+function offerText(g,k,id,desc,plan){
+ if(k==='half'){
+   if(!g.arm.length)return halfTip(id);
+   if(plan)return desc+' · '+plan[4];
+   return '可组装'+desc
+ }
+ if(k==='add'&&plan)return jointModes[planIndex[id>>1]][id&1]+'。'+desc;
+ return desc
+}
+function jointMode(g){return jointModes[planIndex[g.arm[0]>>1]][g.arm[1]&1]}
+function riskPlan(i){return actionType(i)===1||actionType(i)===2}
+function approachTip(i){
+ return ['跑动蓄能','跑后松手 0.3 秒','松手再推冲刺','击破 8 敌'][actionType(i)]
+}
+function halfTip(i){
+ const id=planIndex[i],p=tandemPlans[id];
+ return p[2]+' · '+approachTip(id)+'，搭配'+addons[partnerOf(i*2)*2][1]
+}
 function partnerOf(id){
  const family=id>>1,p=tandemPlans[planIndex[family]];
  return p[0]===family?p[1]:p[0]
@@ -490,7 +543,10 @@ function tandemHint(g){
 }
 function tandemTip(g){
  const p=tandemInfo(g);
- if(p)return tandemHint(g)+'。'+p[4];
+ if(p){
+   const i=planIndex[g.arm[0]>>1];
+   return tandemHint(g)+'。'+jointMode(g)+'。'+approachTip(i)+(riskPlan(i)?'，挡伤反击并存破甲弹。贴敌或迎预警时双炮追射':'')
+ }
  if(g.arm.length!==1||g.half>=0||g.level>=15)return '';
  const a=g.arm[0],t=tandemPlans[planIndex[a>>1]];
  return '第二门选 '+addons[partnerOf(a)*2][1]+' → '+t[2]+' · '+t[3]

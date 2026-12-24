@@ -3,6 +3,8 @@
 // to its occupied bounds and keeps its own pivot, even outside the volume.
 // Only three recent transformations stay resident when paging through the hangar.
 const overdriveParts=(()=>{
+ // Sprite vertices use the original visual math, independent of combat replay.
+ const sin=Math.sin,cos=Math.cos;
  const cache=new Map(),sides=[-1,1],pi=Math.PI,abs=Math.abs,R=Math.round;
  const K=0x0b1021,D=0x222f4a,G=0x485d7d,T=0x8395ae,S=0xb3c8e2,W=0xf6fcff;
  const gold=0xffb525,sun=0xffe18b,bronze=0xa35718,red=0x86202b,blue=0x1f4bb8;

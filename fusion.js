@@ -17,7 +17,7 @@ const flareColor=q=>['#6cecff','#ff8230','#ceff52','#47dbff','#ffc451','#ff9735'
 // The transform that places the voxel piece also drives its live outlet.
 function weaponStroke(q,part,p,v,dt){
  const name=part.emit?.[0],role=part.act,s=part.s||1,i=v.i-1;
- const snap=1-fusionCurve(dt,0,.22),arc=sin(Math.PI*clamp(dt/.28,0,1));
+ const snap=1-fusionCurve(dt,0,.22),arc=Math.sin(Math.PI*clamp(dt/.28,0,1));
  const hot=v.hand===s?snap:0,offset=v.hand===s?arc:0;
  switch(q){
  case 0:if(name==='gun'||role==='shield'){p[1]+=7*snap;p[4]-=.22*snap;if(role)p[0]+=s*4*arc}break;
@@ -26,7 +26,7 @@ function weaponStroke(q,part,p,v,dt){
    if(i&&role==='cannon')p[1]-=7*arc;break;
  case 2:if(role==='cannon'){p[1]-=11*arc;p[4]-=.12*arc}
    if(role==='shield')p[1]+=5*snap;break;
- case 3:if(role==='jaw')p[4]+=.47*snap;if(name==='gun'||role==='jaw')p[0]+=4*sin((i-3)*.53)*v.side*snap;
+ case 3:if(role==='jaw')p[4]+=.47*snap;if(name==='gun'||role==='jaw')p[0]+=4*Math.sin((i-3)*.53)*v.side*snap;
    if(name?.startsWith('route'))p[5]+=s*.26*snap;break;
  case 4:if(role==='wheel')p[4]+=3*offset;if(name==='left'||name==='right')p[1]-=6*offset;break;
  case 5:if(role==='lid'||name==='vent'){p[2]+=(i?9:-3)*snap;p[4]-=i*.39*arc}break;
@@ -39,7 +39,7 @@ function weaponStroke(q,part,p,v,dt){
  case 11:if(name==='left'||name==='right'){p[5]+=5*s*offset;p[1]+=6*hot}break;
  case 12:if(name?.startsWith('route')){p[1]+=9*hot;p[5]+=s*3*offset}break;
  case 13:if(name==='gun'){p[1]+=6*snap;p[5]+=arc*4}break;
- case 14:if(role==='link')p[0]+=p[1]<0?sin(i*1.5-part.joint*.6)*8*snap:0;
+ case 14:if(role==='link')p[0]+=p[1]<0?Math.sin(i*1.5-part.joint*.6)*8*snap:0;
    if(part.hinge?.[1]===1.36)p[4]+=.45*snap;break;
  case 15:if(name===(i<2?'route':'back')+v.hand)p[2]+=10*arc-2*snap;break;
  case 16:if(name==='bell'){p[5]+=.21*v.hand*snap;p[2]+=5*arc}
@@ -107,7 +107,7 @@ function forgeShape(id,hot=true){
  case 8:bar(9,0,5);if(odd){for(let x of [5,18])disk(x,14,5)}else for(let y of [4,16])v.box(1,y,6,22,y+5,19,steel).box(2,y,17,21,y+3,20,col).box(5,y,20,18,y+1,20,glow);break;
  case 9:for(let x of odd?[7,13]:[1,7,13,19])bar(x,odd?1:6);disk(11,21,8);if(!odd)v.box(1,8,15,22,11,18,col);break;
  case 10:if(odd){bar(10,1);for(let i=0;i<6;i++)for(let x of [2*i,20-2*i])v.box(x,3+i*2,10,x+3,9+i*2,17,col).box(x,3+i*2,15,x+2,5+i*2,18,glow)}
- else{disk(11,13,10);for(let j=0;j<8;j++){let x=Math.round(10+9*cos(j*TAU/8)),y=Math.round(12+10*sin(j*TAU/8));v.box(x,y,12,x+3,y+3,16,edge)}}break;
+ else{disk(11,13,10);for(let j=0;j<8;j++){let x=Math.round(10+9*Math.cos(j*TAU/8)),y=Math.round(12+10*Math.sin(j*TAU/8));v.box(x,y,12,x+3,y+3,16,edge)}}break;
  case 11:if(odd){bar(8,0,7);for(let d of [3,10,17])v.box(4,d,7,19,d+1,19,edge).box(6,d,10,17,d,17,glow)}
  else for(let x of [5,17]){bar(x-1,2);disk(x,12,5);disk(x,23,5)}break;
  case 12:if(odd){disk(11,18,9);for(let x of [3,18])v.box(x,4,8,x+2,16,25,steel).box(x,4,25,x+2,8,28,glow)}
@@ -121,12 +121,32 @@ function forgeShape(id,hot=true){
  else{for(let x of [2,16])for(let y of [4,16])v.box(x,y,7,x+5,y+10,12,edge).box(x,y,12,x+5,y+2,13,glow);disk(11,14,6)}break;
  case 0:for(let x of [2,12])for(let h of [6,15])v.box(x,6,h,x+8,24,h+8,steel).box(x,5,h+1,x+8,6,h+7,black).box(x+2,4,h+2,x+6,5,h+6,glow).box(x+1,13,h+8,x+7,20,h+8,col);break;
  case 1:bar(4,2);bar(16,2);v.box(10,2,11,13,21,13,glow);for(let y=8;y<23;y+=5)v.box(3,y,15,20,y+1,19,col);break;
- case 2:case 7:for(let y=0;y<11;y++){const x=f===7?y:Math.abs(5-y)*2;for(let a of [x,21-x])v.box(a,2+y*2,8,a+2,6+y*2,15,col).box(a,2+y*2,15,a+2,5+y*2,16,glow)}
+ case 2:case 7:
+ if(odd&&f===7){for(const x of [5,17]){bar(x-2,2,4);disk(x,14,5);v.box(x-2,20,7,x+2,28,21,col)}break}
+ for(let y=0;y<11;y++){const x=f===7?y:Math.abs(5-y)*2;for(let a of [x,21-x])v.box(a,2+y*2,8,a+2,6+y*2,15,col).box(a,2+y*2,15,a+2,5+y*2,16,glow)}
  v.cyl(12,15,12,18,6,6,steel).cyl(12,15,19,20,3,3,glow);break;
  case 3:for(let x of [6,17])v.cyl(x,16,6,17,5,8,black).cyl(x,16,16,18,5,7,col).cyl(x,16,19,20,3,5,glow);break;
- case 4:for(let x of [3,10,17])for(let k=0;k<4;k++)v.box(x+k%2,k*3+Math.abs(x-10)*1,10-k,x+3,23,12+k*2,k===0?glow:k===1?edge:col);break;
- case 5:for(let x of [2,16]){bar(x,4,5);v.box(x,3,7,x+5,8,18,col).box(x,2,8,x+5,3,17,glow)}v.box(4,21,7,19,26,17,steel);break;
- case 6:bar(8,1,7);for(let y=7;y<22;y+=4)v.box(4,y,8,19,y+1,19,col).box(6,y,20,17,y+1,21,glow);break
+ case 4:
+ if(odd){
+   v.box(3,5,7,20,23,18,black).box(5,3,10,18,21,19,steel);
+   for(const x of [4,16])v.box(x,1,10,x+3,22,21,col).box(x,2,21,x+2,17,22,edge);
+   v.box(9,2,12,14,17,22,glow).box(8,8,23,15,12,24,edge);break
+ }
+ for(let x of [3,10,17])for(let k=0;k<4;k++)v.box(x+k%2,k*3+Math.abs(x-10)*1,10-k,x+3,23,12+k*2,k===0?glow:k===1?edge:col);break;
+ case 5:
+ if(odd){disk(11,14,10);bar(10,1);for(const x of [1,19])v.box(x,7,10,x+3,18,21,steel).box(x,8,21,x+3,15,23,glow);break}
+ for(let x of [2,16]){bar(x,4,5);v.box(x,3,7,x+5,8,18,col).box(x,2,8,x+5,3,17,glow)}v.box(4,21,7,19,26,17,steel);break;
+ case 6:
+ if(odd){
+   for(const x of [1,9,17]){
+     const y=x===9?1:6;
+     bar(x,y,5);v.box(x,y+2,14,x+5,18,18,col).box(x+1,y+1,17,x+4,12,19,glow);
+     v.box(x,y,10,x+5,y+2,14,black).box(x+1,y,11,x+4,y,13,0xffc24b)
+   }
+   for(const x of [5,15])v.box(x,13,18,x+3,21,25,steel).box(x,13,24,x+3,17,26,edge);
+   break
+ }
+ bar(8,1,7);for(let y=7;y<22;y+=4)v.box(4,y,8,19,y+1,19,col).box(6,y,20,17,y+1,21,glow);break
  }
  if(odd)v.box(9,19,13,14,24,23,black).box(10,18,19,13,20,23,glow);
  if(hot)for(const x of [1,19]){
@@ -154,6 +174,7 @@ function frameShell(m,kind){
  foundryCache.set(k,v);return v
 }
 const avatar=(()=>{
+ const diff=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
  const graftModels=[];
  const bracket=new SS.Vol(16,9,10).box(0,2,2,15,6,6,0x151d35)
    .box(1,3,7,14,5,7,0x8799ba).box(3,1,3,12,2,5,0x526485)
@@ -191,7 +212,7 @@ const avatar=(()=>{
      return d<=0||d>10?0:4*min(1,(11-d)/8)
    };
    const liftUp=curve(.13,.62)-curve(.91,1.16);
-   const z=liftUp*9-curve(0,.135)*(1-curve(.135,.28))*3-3*kick+1.7*sin(12*(age-1.16))*curve(1.16,1.24)*(1-curve(1.24,1.5));
+   const z=liftUp*9-curve(0,.135)*(1-curve(.135,.28))*3-3*kick+1.7*Math.sin(12*(age-1.16))*curve(1.16,1.24)*(1-curve(1.24,1.5));
    const dab=age>0&&over>6.53?max(0,1-Math.abs(age-.51)*17)+kick*.64:0;
    const shine=dab?[1+dab*.93,1+dab*.7,1+dab*.66]:null;
 
@@ -249,7 +270,7 @@ const avatar=(()=>{
      for(const s of leaves){
        const wing=style===1;
        const shell=node(frameShell(m,style),s*(wing?25:16)*deploy,wing?-14:style===2?s*sway*4:0,
-         z+(wing?32:0)+(wing?sin(t*6)*2:0),wing?s*(.87+.07*sin(t*4)):s*.15,wing?.15:0,wing?s*.42:0);
+         z+(wing?32:0)+(wing?Math.sin(t*6)*2:0),wing?s*(.87+.07*Math.sin(t*4)):s*.15,wing?.15:0,wing?s*.42:0);
        shell.sx=shell.sz=deploy*(stage===2?1.14:1);
        if(stage===2){
          const crown=node(frameShell(m,1),s*14,-12,z+39,.37*s,1.19,.38*s);
@@ -263,7 +284,7 @@ const avatar=(()=>{
    // Auxiliary weapons launch from their own shoulders, then slide into the dorsal rails.
    if(loadout?.trip?.scoutGun!=null){
      const id=loadout.trip.scoutGun;
-     const drone=node(forgeShape(id,isForge(loadout,id)),43+open*4,-19-recoil('aux3'),z+28+4*sin(4*t+.7));
+     const drone=node(forgeShape(id,isForge(loadout,id)),43+open*4,-19-recoil('aux3'),z+28+4*Math.sin(4*t+.7));
      drone.sx=drone.sz=.88;socket('aux3',drone,4,13)
    }
    for(let i=0;i<arm.length;i++){
@@ -272,7 +293,7 @@ const avatar=(()=>{
      const id=arm[i],hot=forged.includes(id),custom=hot||id>=8;
      const size=hot?1.18:1;
      if(i===2){
-       const satellite=node(forgeShape(id,hot),-44-5*open,-21-recoil('aux2'),z+32+3*sin(t*4));
+       const satellite=node(forgeShape(id,hot),-44-5*open,-21-recoil('aux2'),z+32+3*Math.sin(t*4));
        satellite.sx=satellite.sz=.99;
        socket('aux2',satellite,4,13);continue
      }
@@ -317,7 +338,7 @@ const avatar=(()=>{
      // The orbit comes to rest in local space even while auto-aim is turning.
      if(q===1){
        const phi=t*1.96+.42+(s===1?0:pi)-yaw;
-       sx=sin(phi)*32;sy=cos(phi)*32;sh=18+sin(t*2.8+s)*1.2-2*cos(phi+yaw);
+       sx=Math.sin(phi)*32;sy=Math.cos(phi)*32;sh=18+Math.sin(t*2.8+s)*1.2-2*Math.cos(phi+yaw);
        rot=phi+.16;
 
      }
@@ -333,7 +354,7 @@ const avatar=(()=>{
    }
    if(q===1&&lock<1){
      let phi=t*1.96+.42+pi/2-yaw;
-     const gun=place(36,sin(phi)*(32+18*lift)*(1-lock),mix(cos(phi)*32,-7,lock),
+     const gun=place(36,Math.sin(phi)*(32+18*lift)*(1-lock),mix(Math.cos(phi)*32,-7,lock),
        z+17+lift*24+lock*6,phi+diff(0,phi)*lock,.67*lift);
      gun.sx=gun.sz=1-.54*curve(.4,.51);tails.push([gun,phi,lock])
    }
@@ -341,7 +362,7 @@ const avatar=(()=>{
    // follow their own rails into the new build. Other shells unfold in
    // three banks, each turning about a physical pin, with a final rebound.
    if(age<=0)return;
-   const run=sway?1:0,air=airborne?5+1.25*sin(t*4):0;
+   const run=sway?1:0,air=airborne?5+1.25*Math.sin(t*4):0;
    const braced=curve(.43,.68);
    for(const part of kit){
      const {vol,x,f,z:h,s=1,stage=0,angle=[0,0,0],hinge,from,scale=1,offset,emit,motion}=part;
@@ -355,7 +376,7 @@ const avatar=(()=>{
      let yaw=p[3],pitch=p[4],roll=p[5];
      if(from!==undefined){
        const rest=mech.rest[from],settle=curve(.16,.69+(part.delay||0));
-       const arc=sin(settle*pi);
+       const arc=Math.sin(settle*pi);
        X=mix(rest[0],p[0],settle)+s*arc*(from===7?0:9);
        F=mix(-rest[1],p[1],settle)-arc*(from===7?4:7);
        H=mix(rest[2]+(from<8?Math.abs(sway)*.8:0),p[2],settle)+arc*4;
@@ -364,8 +385,8 @@ const avatar=(()=>{
        pitch=mix(m===2&&from>7?-.08:0,pitch,settle)+arc*(from===7?.33:.69);
        roll=roll*settle+arc*s*(from===7?0:.65)
      }else{
-       const arc=sin(phase*pi),pivot=phase+.065*arc;
-       const swing=1-phase-.052*sin(phase*2*pi)*phase;
+       const arc=Math.sin(phase*pi),pivot=phase+.065*arc;
+       const swing=1-phase-.052*Math.sin(phase*2*pi)*phase;
        X=mix(clamp(x*.3,-7,7),p[0],pivot);
        F=mix(clamp(f*.23,-6,6),p[1],phase);
        H=mix(17,p[2],phase)+arc*(stage===1?4:2);
@@ -407,8 +428,8 @@ const avatar=(()=>{
    tight.x=tight.y=N;tight.r=tight.b=0;st.tight=tight;
    st.al.fill(0);st.idb.fill(0);st.em.fill(0);
    const yaw=st.cam.yaw;
-   st.env.shDx=.15*cos(yaw)-.12*sin(yaw);
-   st.env.shDy=-.15*sin(yaw)-.12*cos(yaw);
+   st.env.shDx=.15*Math.cos(yaw)-.12*Math.sin(yaw);
+   st.env.shDy=-.15*Math.sin(yaw)-.12*Math.cos(yaw);
    st.zb.fill(1e5);st.col.fill(0);st.sh.fill(0);
    for(const n of st.nodes){
      const v=n.vol;if(v.dirty){v.finalize();for(let i=0;i<v.ao.length;i++)v.ao[i]=.52+.48*v.ao[i]}
@@ -430,13 +451,13 @@ const avatar=(()=>{
    }
    if(age>1&&[6,7,9,10,11,20,21].includes(q))for(const s of leaves)for(let j=0;j<13*u;j++){
      const h=13+(q>=6&&q<=11||q>=20?10:0);
-     pixel(7*s,17+j,h+sin(j+t*26),j<4?0xffeeffff:j<9?ice:0x996defff);
+     pixel(7*s,17+j,h+Math.sin(j+t*26),j<4?0xffeeffff:j<9?ice:0x996defff);
      if(j<6)pixel(8*s,17+j,h+1,ice)
    }
    for(const [n,angle,lock] of tails){
-     let length=9+sin(lock*pi)*9;
+     let length=9+Math.sin(lock*pi)*9;
      for(let j=0;j<length;j++){
-       let d=4+j,dx=-cos(angle)*(1-lock)+sin(angle)*lock,dy=-sin(angle)*(1-lock)-cos(angle)*lock;
+       let d=4+j,dx=-Math.cos(angle)*(1-lock)+Math.sin(angle)*lock,dy=-Math.sin(angle)*(1-lock)-Math.cos(angle)*lock;
        pixel(n.T[0]+dx*d,n.T[1]+dy*d,n.T[2]+5+lock*d*.42,j<3?bolt:0x9155abfc)
      }
    }
@@ -446,7 +467,7 @@ const avatar=(()=>{
      if(progress<=0||progress>=1)continue;
      for(let i=0;i<30;i++){
        const a=i*2.4,r=(when<.6?8:19)+(12+i%8*3)*progress;
-       for(let j=0;j<3;j++)pixel(sin(a)*(r-j),cos(a)*(r-j),(when<.6?17:3)+(10+i%5*3)*progress*(1-progress)*3-progress*5,j?0xaa348ef7:bolt)
+       for(let j=0;j<3;j++)pixel(Math.sin(a)*(r-j),Math.cos(a)*(r-j),(when<.6?17:3)+(10+i%5*3)*progress*(1-progress)*3-progress*5,j?0xaa348ef7:bolt)
      }
    }
  }
@@ -497,7 +518,7 @@ const avatar=(()=>{
    assemble(m,a,0,q,q<0?0:5,arm,false,.48,null,loadout);
    // Orthographic inspection lowers the camera so the armour does not hide
    // the face or the extended claws behind it. The fourth view stays live.
-   if(q>=0&&Math.abs(sin(2*a))<.001)st.cam.elev=pi/11;
+   if(q>=0&&Math.abs(Math.sin(2*a))<.001)st.cam.elev=pi/11;
    paintBody(false);
    let l=N,r=0,t=N,b=0;
    for(let i=0;i<N*N;i++)if(st.col[i]){
@@ -525,8 +546,8 @@ const avatar=(()=>{
    scan.getContext('2d').putImageData(st.img,0,0);scanned=true;
    return scan
  }
- function draw(c,m,x,y,a,pose,scale,q=-1,over=0,arm=[],paint=0,core=false,t=0,stroke=null,loadout){
-   assemble(m,a,pose,q,over,arm,core,t,stroke,loadout);paintBody();exhaust(q,over,t);
+ function draw(c,m,x,y,a,pose,scale,q=-1,over=0,arm=[],paint=0,core=false,t=0,stroke=null,loadout,lean=settings.low){
+   assemble(m,a,pose,q,over,arm,core,t,stroke,loadout);paintBody(!lean);exhaust(q,over,t);
    upload(c,paint);
    scanned=false;
    const sprite={art:st.canvas,x:Math.round(leftX(x,scale)),y:Math.round(topY(y,scale,over)),size:Math.round(N*scale/detail),silhouette};
@@ -540,7 +561,7 @@ const avatar=(()=>{
  function exposed(g,f){
    const s=combatScale(g),x=f.x-leftX(g.x,s),y=f.y-topY(combatY(g),s,g.over);
    for(let offset=0;offset<=4;offset+=4){
-     const i=Math.floor((x+offset*cos(f.a))*detail/s),j=Math.floor((y+offset*sin(f.a))*detail/s);
+     const i=Math.floor((x+offset*Math.cos(f.a))*detail/s),j=Math.floor((y+offset*Math.sin(f.a))*detail/s);
      if(i<0||i>=N||j<0||j>=N||st.zb[i+j*N]+2>=f.depth)return true
    }
    return false

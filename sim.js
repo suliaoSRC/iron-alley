@@ -92,6 +92,40 @@ function syncVolley(g){
  g.say(syncArms[g.syncMode][0]+(g.arm.length>2?' · 三炮联动':' · 双炮联动'),1.35);
  return true
 }
+// Draw from distinct actions. Capture recent campaign picks at launch, never
+// read mutable profile state when a card menu reopens after a checkpoint.
+function rememberRoute(g,profile){
+ if(!g.challenge&&!g.trial&&!g.practice)g.recentPlans=(profile.recentPlans||[]).slice(0,2)
+}
+function recordRoute(g,profile){
+ if(g.arm.length&&!g.challenge&&!g.reprise&&!g.trial&&!g.practice&&!g.endless){
+   const id=planIndex[g.arm[0]>>1];
+   profile.recentPlans=[id,...(g.recentPlans||[]).filter(k=>k!==id)].slice(0,2)
+ }
+}
+function mountOffers(g,lv){
+ const salt=(g.seed^Math.imul(g.d+1,0x9e3779b1)^Math.imul(g.route+3,0x85ebca6b))>>>0;
+ const roll=draftRoll(salt+lv*137+g.rerolled*2777);
+ const draw=a=>a[Math.floor(roll()*a.length)];
+ const pool=familyTips.map((_,i)=>i).filter(i=>!g.arm.some(x=>x>>1===i));
+ const ready=i=>isForge(g,i*2)||isForge(g,i*2+1);
+ if(!g.arm.length){
+   const fixed=lv===4&&g.focusGun!=null&&!g.rerolled;
+   const recent=g.rerolled?[]:g.recentPlans||[];
+   const fresh=pool.filter(i=>!recent.includes(planIndex[i]));
+   const a=fixed?g.focusGun>>1:draw(fresh);
+   const different=i=>actionType(planIndex[i])!==actionType(planIndex[a]);
+   const choices=fresh.filter(different);
+   const b=draw(choices.length?choices:pool.filter(different));
+   return [[a,fixed?'指定图纸':'武装前件'],[b,'武装前件']]
+ }
+ const mate=partnerOf(g.arm[0]);
+ const rest=pool.filter(i=>i!==mate),suited=rest.filter(ready);
+ const other=draw(suited.length&&!g.rerolled?suited:rest);
+ if(g.rerolled)return [[other,'武装前件'],[draw(rest.filter(i=>i!==other)),'武装前件']];
+ const joint=[mate,'联装图纸'],weapon=[other,ready(other)?'已有合成芯片':'武装前件'];
+ return roll()<.58?[joint,weapon]:[weapon,joint]
+}
 function focusMount(g,i){
  if(!g.challenge&&!g.trial&&!g.practice&&Number.isInteger(i)&&addons[i]&&g.rerolls>0){
    g.focusGun=i;g.rerolls--;g.say('指定图纸 · 4 级可选 '+addons[i][1])
@@ -650,15 +684,8 @@ class Run {
  let a=addons.map((_,i)=>i).filter(i=>i>>1===this.half&&!this.arm.includes(i));
  for(let j of a)list.push(['add',j,addons[j][0],isForge(this,j)?recipes[j][2]:addons[j][3]+' · 配'+circuits[recipes[j][0]][0],(isForge(this,j)?'合成 ':'可进化 ')+recipes[j][1]]);
  }else if(this.arm.length<(lv>=8?2:1)){
- let a=familyTips.map((_,i)=>i).filter(i=>!this.arm.some(v=>v>>1===i));
- const ready=lv===4&&this.focusGun!=null&&!this.rerolled?this.focusGun>>1:a.find(i=>isForge(this,i*2)||isForge(this,i*2+1));
- const mate=this.arm.length===1&&!this.rerolled?partnerOf(this.arm[0]):-1;
- for(let k=0;k<2&&a.length;k++){
-   const next=k===0&&!this.rerolled?ready:k===1?mate:-1;
-   const i=a.includes(next)?a.splice(a.indexOf(next),1)[0]:draw(a);
-   const tag=i===mate?'联装图纸':lv===4&&i===(this.focusGun??-2)>>1?'指定图纸':i===ready?'已有合成芯片':'武装前件';
+ for(const [i,tag] of mountOffers(this,lv))
    list.push(['half',i,addons[i*2][1],addons[i*2][0]+' 或 '+addons[i*2+1][0],tag])
- }
  }
  let pool=[['火力校准','全武器伤害 +10%'],['极速装填','主武器射速 +10%'],['装甲扩容','装甲上限 +10，补充 10 点'],['灵巧步态','移动速度 +6%'],['高效储能','过载充能速度 +10%'],['紧急焊补','立即回复 35 点装甲']].map((a,i)=>['boost',i,...a,'强化']).filter(v=>v[1]!==5||this.hp<this.maxhp);
  if(list.length===0){
@@ -737,6 +764,13 @@ class Run {
  }
  damageMe(n,reason){
  if(this.practice||this.hurt>0||this.frame<this.invulnerableUntil||this.hp<=0||this.bossDown&&!this.endless)return;
+ if(this.frame<this.braceUntil){
+   this.braceUntil=0;this.braceHit=this.frame;this.hurt=.42;bankBreaker(this);
+   this.absorbed=(this.absorbed||0)+Math.ceil(n);this.reprisals=(this.reprisals||0)+1;
+   this.energy=min(100,this.energy+14);
+   this.fx('ring',this.x,this.y,'#fff29e',88,.27);
+   return
+ }
  if(this.trip.hunt?.shield){this.trip.hunt.shield--;this.hurt=.75;this.fx('ring',this.x,this.y,'#b7fbff',96,.32);this.say('棱镜护盾 · 剩余 '+this.trip.hunt.shield+' 层');return}
  if(this.chips.includes(6))n*=1.4;
  this.hurt=.75;this.hits++;if(this.payload===3)pullCluster(this,this,135,40,-9);this.hp=max(0,this.hp-Math.ceil(n*(this.trip.job?.cargo ? .75 : 1)*(.79+.028*this.depth)*(this.active?.75:1)*(this.endless?1+min(.6,this.round*.06):1)));
@@ -782,7 +816,7 @@ class Run {
      this.fx('ring',this.x,this.y,'#83ffe7',45,.22)
    }
    const d=this.dash;if(!d)return false;
-   const old={x:this.x,y:this.y};this.dir=Math.atan2(d.y,d.x);
+   const old={x:this.x,y:this.y};this.dir=bearing(d.y,d.x);
    // Sweep in short increments. A closed door stops the dash, with no
    // diagonal slide through a corner, even during a long render frame.
    for(let k=0;k<4;k++){
@@ -875,7 +909,7 @@ class Run {
        const index=this.warnings.findIndex(w=>w.carrier===e.id);
        if(index>=0){
          const w=this.warnings.splice(index,1)[0];
-         this.reflections=(this.reflections||0)+1;this.reflectAt=this.frame;
+         this.reflections=(this.reflections||0)+1;this.reflectAt=this.frame;bankBreaker(this);
          const end={x:w.ex,y:w.ey};
          this.fx('reversal',w.x,w.y,'#60ffda',w.r,.42,{ex:end.x,ey:end.y,heavy:true});
          for(const target of this.mobs)if(target.hp>0&&lineDist(target,w,end)<target.r+w.r)this.hit(target,46*this.atk,false,this.dir,'beam')
@@ -972,9 +1006,12 @@ class Run {
  if(this.t>=290&&!this.endless)return;
  waveRush(this);
  // The front cuts across the current street. Make room for a lateral dodge.
- if(!this.endless&&this.t>99&&this.frame%1620===681&&!this.warnings.length&&!this.summonAt){
-   const a=this.dir+((this.frame/1620|0)%2?-.28:.28),dx=cos(a),dy=sin(a);
-   this.warn('ray',{x:this.x-dx*230,y:this.y-dy*230},{x:this.x+dx*250,y:this.y+dy*250},27,1.48,13,0,'封锁扫射');
+ if(!this.endless&&!this.trip.job?.ride&&this.t>99&&this.frame%1620===681&&!this.warnings.length&&!this.summonAt){
+   // A working battery locks down the current travel lane. Jamming it keeps
+   // the older offset pattern. Never turn the ray after a warning appears.
+   const jammed=this.frame<(this.jamUntil||0);
+   const a=this.dir+(jammed?((this.frame/1620|0)%2?-.28:.28):0),dx=cos(a),dy=sin(a);
+   this.warn('ray',{x:this.x-dx*230,y:this.y-dy*230},{x:this.x+dx*250,y:this.y+dy*250},jammed?27:35,1.48,13,0,'封锁扫射');
    this.say('侧移躲开 · 封锁扫射',1.28)
  }
  let w=this.endless?7:[30,60,90,150,210,260,290].findIndex(t=>t>this.t);
@@ -1443,7 +1480,7 @@ class Run {
  }
  enterEndless(){
  this.siege=null;this.uplink=null;
- this.nextConvoy=8;this.summonAt=0;this.arc=this.dash=null;this.dashReady=this.invulnerableUntil=0;
+ this.nextConvoy=8;this.summonAt=0;this.breakers=0;this.arc=this.dash=null;this.dashReady=this.invulnerableUntil=0;
  this.endless=true;this.start=this.t+5;this.over=0;this.energy=50;this.hp=max(this.maxhp*.5,this.hp);this.mobs=[];this.shots=[];this.effects=[];this.zones=[];this.warnings=[];this.next=this.start;this.eliteTime=this.start+40;this.choice=false;this.result='';this.say('无尽防线  /  5 秒后接敌',5)
  }
  step(input){
@@ -1464,7 +1501,7 @@ class Run {
  const priorX=this.x,priorY=this.y;
  this.moving=len(input.x,input.y)>.06;
  if(this.trip.job?.ride){this.dash=null;rideCable(this,dt)}else if(!this.drive(input)&&this.moving){
- this.dir=Math.atan2(input.y,input.x);let v=dt*this.speed*outingSpeed(this)*streetSpeed(this,input)*(this.active&&this.route===0?1.55:1);
+ this.dir=bearing(input.y,input.x);let v=dt*this.speed*outingSpeed(this)*streetSpeed(this,input)*(this.active&&this.route===0?1.55:1);
  const skate=this.trip.job&&this.d===9&&this.trip.job.index===1&&this.trip.keys<2&&input.x>.25;
  const px=this.x,py=this.y;
  this.move(this,input.x*v,skate?clamp(-this.y*.08,-v*.4,v*.4):input.y*v,14);recordDistance(this,this.x-px,this.y-py);this.walk+=v*.065;
@@ -1481,6 +1518,12 @@ class Run {
  if(this.joint)jointStep(this,priorX,priorY);
  if(this.stance===2&&this.frame%133===0)pullCluster(this,this,135,32,-9);
  relayStep(this);armStep(this);this.arcStep();this.tickMobs(dt);
+ if(this.breakers&&this.bossIn)fireBreaker(this);
+ if(this.braceHit===this.frame){
+   const enemy=this.nearest(this,310,true);
+   if(enemy)this.beam(this,enemy,85*this.atk,13,'aux1');
+   this.area(this,105,36*this.atk,true)
+ }
  const e=this.nearest(this,267,true);
  if(this.active){
  if(this.extendTicks>0&&this.over<=1.25&&this.over>.72)this.extendTicks--;
@@ -1618,7 +1661,7 @@ function formVolley(g,e){
  case 1:if(!i){fx(port('mouth'),ahead(161),'roar',138,.37);shock(g,140,33,16,.45)}
    else for(let j=-3;j<=3;j++)blast(gun,j?12:38,'bolt',j*.235,484,3);break;
  case 2:g.guard=.67;blast(gun,72,'hammer',0,560,1);fx(port(gun),ahead(150),'gas',21);break;
- case 3:blast(gun,10,'fire',.37*sin((i-3)*.53)**3*v.side,487,6);break;
+ case 3:blast(gun,10,'fire',.37*cube(sin((i-3)*.53))*v.side,487,6);break;
  case 4:{
    for(const z of g.zones)if(isFlame(z)&&z.t>.1&&dist(z,g)<76){shock(z,76,14);fx(z,z,'cinder',76);z.t=.02}
    blast(arm,26,'return',s*.065,471,4);if(!i)g.zone(g,50,1.5,7*atk,'#ff7733');break
@@ -1890,7 +1933,7 @@ function fieldBargain(g,index){
  if(!g.relay||g.proto==null||g.recast||![1,4,5].includes(index))return;
  const p=g.relay,dir=angle(g,p);
  for(let j=0;j<40;j++){
-   const a=dir+Math.PI+Math.sin(j*2.4)*1.5,r=127+(j%4)*13;
+   const a=dir+Math.PI+sin(j*2.4)*1.5,r=127+(j%4)*13;
    const x=g.x+cos(a)*r,y=g.y+sin(a)*r;
    if(!g.free(x,y,23)||!g.clear(g,{x,y})||g.trip.sites.some(t=>dist(t,{x,y})<92))continue;
    p.forge={x,y};return
@@ -2138,6 +2181,28 @@ function impact(g,e,n,a,k){
 
 
 // No timers outside the simulation. A checkpoint includes the landing, anchors and charge.
+// Only an actual interception earns a shell. Spend it on a visible, live boss.
+function bankBreaker(g){
+ if(g.endless||g.practice||g.bossIn||g.breakers>=3)return;
+ g.breakers=(g.breakers||0)+1;g.bankAt=g.frame
+}
+function fireBreaker(g){
+ if(g.endless||g.bossDown||g.hp<=0||g.frame<g.breakerNext)return;
+ const b=g.boss;
+ if(!b||b.hp<=0||b.wait>0||dist(g,b)>307||!g.clear(g,b))return;
+ const a=angle(g,b),slot=g.arm.length>=2?'aux'+(g.breakers%2):'main';
+ const p=g.muzzle(a,slot,'beam')||g;
+ g.breakers--;g.breakerAt=g.frame;g.breakerNext=g.frame+30;
+ g.breakerShots=(g.breakerShots||0)+1;
+ g.fx('beam',p.x,p.y,'#ffcb53',15,.2,{ex:b.x,ey:b.y});
+ g.fx('ring',b.x,b.y,'#ffcb53',69,.26);
+ g.hit(b,b.maxhp*.04,false,a,'hammer')
+}
+function brace(g,frames){
+ g.braces=(g.braces||0)+1;g.braceUntil=g.frame+frames;
+ g.fx('ring',g.x,g.y,'#5affd7',55,.22)
+}
+function cube(x){return x*x*x}
 function mountJoint(g){
  if(g.joint||g.arm.length<2||!tandemInfo(g))return;
  g.joint={id:planIndex[g.arm[0]>>1],x:g.x,y:g.y,charge:0,hold:0,last:g.kills,cool:0,prime:true,land:-1};
@@ -2148,48 +2213,91 @@ function jointStep(g,px,py){
  s.charge=min(220,s.charge+len(px-g.x,py-g.y));
  s.hold=g.moving?0:s.hold+1;
  if(g.dashStart===f){s.x=px;s.y=py}
+ const stop=i===1||i===4,slam=i===2||i===5||i===6;
+ // One charge per cycle. Interrupting a stop never refreshes the shield.
+ if(stop&&!s.prime&&!s.spent&&s.charge>=64&&s.hold===6&&s.cool<=f+12&&!g.trip.job?.ride){
+   s.spent=true;brace(g,64)
+ }
  if(f<s.cool||g.dash||g.active&&!weaponOnline(g)||g.shots.length>100||g.devices?.length>44)return;
  const cast=s.prime||(i===0||i===3?s.charge>=180:i===1||i===4?s.charge>=64&&s.hold>=18:i===7?g.kills-s.last>=8:f-s.land<=85&&s.land>=0);
  if(!cast)return;
  const e=g.nearest(g,i===2?172:267,true);
  if(!e)return;
+ const committed=!s.prime&&(stop||slam&&f-s.land<=24);
+ if(committed&&slam)brace(g,54);
+ const close=committed&&(dist(g,e)<=91+e.r||f-g.braceHit<=18||
+   g.warnings.some(w=>w.t>0&&w.t<=.82&&warningCovers(w,g)));
+ if(close){
+   g.clutchAt=f;g.clutches=(g.clutches||0)+1;
+   g.fx('ring',g.x,g.y,'#ffc758',109,.3)
+ }
+ const alt=g.arm[1]&1;
+ s.spent=false;
  const plan=tandemPlans[i],a=angle(g,e),old=dist(g,s)<280&&g.clear(g,s)?{x:s.x,y:s.y}:{x:g.x,y:g.y};
  const shoot=(j,b,k,n,v=384,p=0)=>g.fire(g,b,n,k,v,p,false,'aux'+j);
  const hit=(j,p,n)=>g.beam(g,p,n*g.atk,8,'aux'+j);
  switch(i){
  case 0:
+   if(alt){
+     for(let j=-3;j<=3;j++)shoot(j&1,a+j*.23,'bolt',15,502,2);
+     postShot(g,'drop',e,13,a);break
+   }
    e.hive=2;e.hiveUntil=f+120;
    for(let j=0;j<6;j++)shoot(j%2,a+(j-2.5)*.29,'seek',12);
    postShot(g,'echo',e,32,a,false,{target:e.id});break;
  case 1:
    hit(0,e,14);hit(1,old,9);
-   postShot(g,'fence',e,1,a,true,{prev:old});break;
+   if(alt)postShot(g,'wall',g,1,a,true);
+   else postShot(g,'fence',e,1,a,true,{prev:old});break;
  case 2:
    pullCluster(g,g,175,9,17);
-   for(const dir of [-1,1])postShot(g,'saw',g,1,a,true,{dir});break;
+   if(alt)for(let j=-2;j<=2;j++)shoot(j&1,a+j*.24,'bolt',28,644,5);
+   else for(const dir of [-1,1])postShot(g,'saw',g,1,a,true,{dir});break;
  case 3:
    for(let j=0;j<3;j++){
      const p={x:old.x+(g.x-old.x)*j/2,y:old.y+(g.y-old.y)*j/2};
+     if(alt){
+       const theta=a+(j-1)*2.094;
+       p.x=g.x+cos(theta)*54;p.y=g.y+sin(theta)*54;
+       if(!g.clear(g,p)){p.x=g.x;p.y=g.y}
+     }
      postShot(g,'pulse',p,1+j*8,a,false,{radius:48+j*19});
      postShot(g,'mine',p,8+j*8,a,true)
    }break;
  case 4:
+   if(alt){
+     rime(g,g,76);
+     for(let j=-3;j<=3;j++)shoot(j&1,a+j*.29,'ice',19,461,4);
+     break
+   }
    hit(g.arm[0]>>1===4?0:1,e,8);rime(g,e,85);
    postShot(g,'boil',e,22,a);
    g.fx('ring',e.x,e.y,'#76e6ff',82,.35);break;
  case 5:
-   postShot(g,'turret',old,1,a,true);
+   if(alt)for(let j=-2;j<=2;j++)g.fire(old,angle(old,e)+j*.39,18,'seek',331,1,false,'field');
+   else postShot(g,'turret',old,1,a,true);
    for(let j=-2;j<=2;j++)shoot(j&1,a+j*.21,'return',16,415,3);
    g.fx('ring',old.x,old.y,plan[5],48,.45);break;
  case 6:
    for(const j of [0,1]){
      shoot(j,a+(j?1:-1)*.07,'hammer',29,496,1).nail=2;
-     Object.assign(shoot(j,a+(j?1:-1)*.52,'spool',15,410,8),{hops:0,rehit:{}})
+     if(alt)postShot(g,'pulse',e,8+j*12,a,false,{radius:40+j*42});
+     else Object.assign(shoot(j,a+(j?1:-1)*.52,'spool',15,410,8),{hops:0,rehit:{}})
    }break;
  case 7:
+   if(alt){
+     g.well={x:e.x,y:e.y,end:f+82};g.zone(e,91,1.45,12*g.atk,'#ff8856');
+     pullCluster(g,e,135,18,14);break
+   }
    postShot(g,'saw',g,1,a,true,{dir:1});
    for(let j=0;j<10;j++)shoot(j%2,a+j*TAU/10,'fire',15,355,1);
    g.zone(g,71,1.2,9*g.atk,'#ff7733');break
+ }
+ if(close&&g.shots.length<=102){
+   for(let j=0;j<2;j++){
+     const target=g.nearest(g,294,true);
+     if(target)armVolley(g,target,g.arm[j],j)
+   }
  }
  if(!s.prime)g.manualCombos=(g.manualCombos||0)+1;
  s.prime=false;s.x=g.x;s.y=g.y;s.hold=0;s.charge=0;s.last=g.kills;s.land=-1;

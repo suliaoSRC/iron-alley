@@ -238,7 +238,7 @@ function recordRuin(g){
 function book(view=0){
  if(view===6){
    const best=profile.tandems||{},total=tandemPlans.filter((_,i)=>best[i]>=3).length;
-   const cards=tandemPlans.map(([a,b,name,trigger,desc,col],i)=>'<div class="panel pairPlan"><div><img alt="" src="'+itemPreview('half',a)+'"><img alt="" src="'+itemPreview('half',b)+'"></div><div><b style="color:'+col+'">'+name+'</b><small>　'+planRecord(best,i)+'</small><p>'+planRoute(i)+'</p><p>'+trigger+' · '+desc+'</p>'+btn('focus:'+(a*2),profile.focusGun===a*2?'取消指定':'指定前件 · '+addons[a*2][1])+'</div></div>').join('');
+   const cards=tandemPlans.map(([a,b,name,trigger,desc,col],i)=>'<div class="panel pairPlan"><div><img alt="" src="'+itemPreview('half',a)+'"><img alt="" src="'+itemPreview('half',b)+'"></div><div><b style="color:'+col+'">'+name+'</b><small>　'+planRecord(best,i)+'</small><p>'+planRoute(i)+'</p><p>'+trigger+' · '+desc+'</p><p>'+jointModes[i].join('<br>')+'</p>'+btn('focus:'+(a*2),profile.focusGun===a*2?'取消指定':'指定前件 · '+addons[a*2][1])+'</div></div>').join('');
    return sheet('联装手册　'+total+'/8','<div class="stack"><div class="banner">一局主动发动 3 次即掌握。自动首发和撞芯赠送不计入。指定前件每局消耗 1 次重选，4 级选前件，8 级起找搭档。</div>'+cards+'</div>','','book:1')
  }
  if(view===5){
@@ -292,7 +292,7 @@ let pending=null;
 function start(d=profile.zone,m=profile.mech,s=Math.floor(rand()*4294967296),ch=false,focus=profile.focusGun){
  if(!ch&&(!openZone(d)||!own(m)))return;
  if(stashed&&!ch){pending=[d,m,s,ch,focus];dialog('menu',`<h2>上次战斗还未结束</h2><p>${districts[stashed.d][0]}　${clock(stashed.t)}　${rigs[stashed.m][0]}</p>${btn('resumeSaved','继续之前的战斗','primary')+btn('overwrite','放弃上局，重新出击')+btn('home','返回')}`);return}
- game=new Run(d,m,s,ch,profile.trait);focusMount(game,focus);
+ game=new Run(d,m,s,ch,profile.trait);rememberRoute(game,profile);focusMount(game,focus);
  if(!ch){profile.zone=d;profile.mech=m;save();autoSave()}
  render.reset(game);play()
 }
@@ -341,11 +341,12 @@ function pick(){
    const forging=craftPreview(g,k,id);
    const picture=forging!=null?itemPreview('forged',forging):k==='local'?kitIcon(g.d).toDataURL():itemPreview(k,id,g.m,g.challenge?0:profile.paint);
    const label=plan?'联装 · '+plan[2]+' / '+plan[3]:k==='evo'?routes[id][1]+' → '+formNames[id]:k==='half'?(tag==='指定图纸'?'指定 · ':tag==='已有合成芯片'?'芯片就绪 · ':'试装 · ')+familyTips[id]:k==='add'?tag:k==='boost'?'立即生效':tag;
-   const text=plan?(k==='half'?desc+' · '+plan[4]:desc):k==='half'?'可组装'+desc:desc;
+   const text=offerText(g,k,id,desc,plan);
    return btn('choose:'+i,`<div class="itemart"><img src="${picture}" alt="${k==='evo'?formNames[id]:name}"></div><span class="iteminfo"><small>${label}</small><strong>${name}${k==='evo'?'<i class="tactic">'+tactics[id][0]+'</i>':''}</strong><span class="sub">${text}</span></span>`,'pick offer'+(plan?' match':'')+(k==='local'?' local':''),'style="--gear:'+color+'"')
  }).join('');
  const hint=refit?'改装 '+(g.patches+1)+'/3 · 选取后修复 6 点':treasure?'探索奖励　/　不消耗等级':lv===3?'已装 '+rigs[g.m][1]+'　·　图为过载形态':g.half>=0?'已持有 '+addons[g.half*2][1]+'　·　强化会保留前件':'战斗暂停　·　三选一';
- const details=cards.some(a=>tandemPreview(g,a[0],a[1]))?(g.half<0?'联装可解锁协同技 · 重选不保留':'任一副炮均可联装 · 装好自动首发'):cards[0][0]==='link'?'命中、击破蓄能 · 冲刺补半条':cards.some(v=>v[0]==='sync')?'双超武联动 · 满级后拾取经验装填':cards.some(v=>v[0]==='circuit')?'改装槽 '+g.chips.length+'/4　·　同名强化不占槽':hint;
+ const risky=cards.some(a=>tandemPreview(g,a[0],a[1])&&riskPlan(planIndex[g.arm[0]>>1]));
+ const details=risky?'挡伤存破甲弹 · 贴敌双炮追射':cards[0][0]==='half'&&!g.arm.length?'先选打法 · 8 级起找搭档':cards.some(a=>tandemPreview(g,a[0],a[1]))?(g.half<0?'联装可解锁协同技 · 重选不保留':'任一副炮均可联装 · 装好自动首发'):cards[0][0]==='link'?'命中、击破蓄能 · 冲刺补半条':cards.some(v=>v[0]==='sync')?'双超武联动 · 满级后拾取经验装填':cards.some(v=>v[0]==='circuit')?'改装槽 '+g.chips.length+'/4　·　同名强化不占槽':hint;
  dialog('pick',`<div class="pickTitle"><small class="mint">${scrap?'猎装回收　/　'+(fittedLabel(g)||'本局可移植两件'): (refit?'突破':treasure?'密库已开启':'LV.'+pad(lv))+'　/　'+details}</small><h2>${title}</h2></div>
  ${choices}
  ${scrap?'<p class="center">移植炮命中 4 次联动，合体只需 2 次</p>':!treasure&&!refit&&lv>3?btn('reroll',g.rerolls?'重新抽取　× '+g.rerolls:'本局重选已用完','',g.rerolls?'':'disabled'):'<p class="center">本局持续生效</p>'}`)
@@ -512,6 +513,7 @@ function settle(){
  record={id,d,m:g.m,mode:v,t:max(0,g.time),route:g.route,arm:[...g.arm],paint:ch?0:profile.paint,win,kills:g.kills,first,hits:g.hits,hp:g.hp/g.maxhp,remain:g.boss?g.boss.hp/g.boss.maxhp:1,code:g.code,prize,explored:g.trip.sites.filter(p=>p.done).length,chip:g.trip.chip,dodges:g.dodges||0,over:g.overCount,reason:g.reason};
  record.buried=g.trip.hunt?.found||0;record.ruins=g.trip.ruins?.filter(p=>p.done).length||0;record.rams=g.rams||0;record.longest=g.longest||0;record.dashes=g.dashes||0;
  if(!v){
+   recordRoute(g,profile);
    const book=profile.tandems??={};
    if(g.joint){
      const k=g.joint.id,n=book[k]||0;
@@ -520,7 +522,7 @@ function settle(){
    }
    record.goal=planGoal(record,book)
  }
- record.reflections=g.reflections||0;
+ record.reflections=g.reflections||0;record.reprisals=g.reprisals||0;record.clutches=g.clutches||0;record.breakerShots=g.breakerShots||0;
  record.comboCount=g.comboCount||0;record.grafts=g.grafts.slice();record.ranks=g.ranks.slice();record.linkCount=g.linkCount||0;
  record.proto=g.proto;record.runes=g.runes;record.recast=g.recast;record.linkProcs=g.linkProcs||0;record.front=frontScore(g);record.chips=g.chips.slice();record.stance=g.stance;record.syncShots=g.syncShots||0;record.relays=g.relays||0;
  profile.lastID=id;profile.last=record;profile.log.unshift(record);
@@ -565,6 +567,8 @@ function resultScreen(){
  ${r.explored?'<p class="mint">探索 '+r.explored+' 处'+(r.chip>=0?'　·　'+chipName(r.d,r.chip):'')+'</p>':''}
  ${r.longest||r.dashes?'<p class="gold">冲刺 '+r.dashes+'　撞破爆芯 '+r.rams+'　最高连锁 '+r.longest+'</p>':''}
  ${r.grafts?.length?'<p class="mint center">'+fittedLabel(r)+'　联动 '+r.linkCount+' 次</p>':''}
+ ${r.reprisals||r.clutches?'<p class="mint center">迎击挡伤 '+r.reprisals+' 次　双炮追射 '+r.clutches+' 次</p>':''}
+ ${r.breakerShots?'<p class="gold center">首领破甲弹 '+r.breakerShots+' 发</p>':''}
  ${r.reflections?'<p class="mint center">反夺轨道炮 '+r.reflections+' 次</p>':''}
  ${r.front?'<p class="gold center">'+r.front+'</p>':''}
  <div class="banner">${r.proto!=null?'<p class="gold">'+prototypes[r.proto][0]+(r.recast?' · 改铸':'')+(r.runes?.length?'　'+linkInfo(r)[0]+' × '+r.linkProcs:'')+'</p>':''}<p>${r.route>=0?routes[r.route][0]:'基础机体'}　${r.arm.map(i=>partName(r,i)).join(' · ')}</p>${r.syncShots||r.relays?'<p>启动设施 '+r.relays+' 次　·　双炮联动 '+r.syncShots+' 次</p>':''}</div>
@@ -845,7 +849,9 @@ function loop(now){
  if((g.frame!==frame&&now+.6>=paintDue)||g.choice||g.result){
    const interval=1000/(settings.low?30:60);
    paintDue=now-paintDue>interval?now+interval:paintDue+interval;
-   render.draw(g,input,stick)
+   const began=Date.now();
+   render.draw(g,input,stick);
+   render.sampleCost(Date.now()-began)
  }
  if(g.practice&&g.t>=20)trialResults();else if(g.result)settle();else if(g.choice)pick()
 }

@@ -702,7 +702,7 @@ function useTerrain(g,dt){
  }
  if(d===3){
    F.phi+=dt*F.turn*(F.fast>g.t?2.4:.72);
-   for(const e of g.mobs)if(e.hp>0&&e.wait<=0&&!(e.swept>g.t)&&len(e.x,e.y+120)<565&&Math.abs(diff(Math.atan2(e.y+120,e.x),F.phi))<.09){
+   for(const e of g.mobs)if(e.hp>0&&e.wait<=0&&!(e.swept>g.t)&&len(e.x,e.y+120)<565&&Math.abs(diff(bearing(e.y+120,e.x),F.phi))<.09){
      e.swept=g.t+2;if(!e.boss)e.stun=.74;g.hit(e,18);g.spark(e,'#71edff',17)
    }
  }

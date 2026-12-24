@@ -595,6 +595,7 @@
     let shell=shells.get(v);
     if(!shell||shell.bounds!==v.bounds)shell=outerFaces(v);
     const R=o.Rw,T=o.Tw,cam=st.cam,W=st.w,H=st.h;
+    const zb=st.zb,col=st.col,al=st.al,idb=st.idb,em=st.em,emis=v.emis,id=o.id;
     const basis=st.faceBasis||(st.faceBasis=new Float64Array(9));
     for(let k=0;k<3;k++){
       const scale=k===2?o.sz:o.sx;
@@ -627,20 +628,24 @@
       const x0=Math.min(0,ax)+Math.min(0,bx),x1=Math.max(0,ax)+Math.max(0,bx);
       const y0=Math.min(0,ay)+Math.min(0,by),y1=Math.max(0,ay)+Math.max(0,by);
       const ox=sx+side*basis[k]-.5,oy=sy+side*basis[k+3]-.5,od=sd+side*basis[k+6];
+      const ux=basis[u+6],vx=basis[b+6],m0=basis[0],m1=basis[1],m2=basis[2];
+      const m3=basis[3],m4=basis[4],m5=basis[5],m6=basis[6],m7=basis[7],m8=basis[8];
       for(let j=0;j<list.length;j+=2){
         const i=list[j],xyz=list[j+1],z=xyz>>>20,y=(xyz>>>10)&1023,x=xyz&1023;
-        const X=ox+x*basis[0]+y*basis[1]+z*basis[2];
-        const Y=oy+x*basis[3]+y*basis[4]+z*basis[5];
-        const D=od+x*basis[6]+y*basis[7]+z*basis[8];
+        const X=ox+x*m0+y*m1+z*m2;
+        const Y=oy+x*m3+y*m4+z*m5;
         const left=Math.max(0,Math.ceil(X+x0-1e-6)),right=Math.min(W-1,Math.floor(X+x1+1e-6));
         const top=Math.max(0,Math.ceil(Y+y0-1e-6)),bottom=Math.min(H-1,Math.floor(Y+y1+1e-6));
+        if(left>right||top>bottom)continue;
+        const D=od+x*m6+y*m7+z*m8,A=(left-X)*du,B=(left-X)*dv;
         let color=0;
         for(let py=top;py<=bottom;py++){
-          let a=(left-X)*du+(py-Y)*eu,beta=(left-X)*dv+(py-Y)*ev;
-          for(let px=left;px<=right;px++,a+=du,beta+=dv){
+          let a=A+(py-Y)*eu,beta=B+(py-Y)*ev;
+          const end=py*W+right;
+          for(let p=py*W+left;p<=end;p++,a+=du,beta+=dv){
             if(a<-.000001||a>=.999999||beta<-.000001||beta>=.999999)continue;
-            const p=py*W+px,d=D+a*basis[u+6]+beta*basis[b+6];
-            if(d>=st.zb[p]-Z_EPS)continue;
+            const d=D+a*ux+beta*vx;
+            if(d>=zb[p]-Z_EPS)continue;
             if(!color){
               if(v.emis[i]||o.tint)color=shadeVox(v,i,R,st.env,o.tint,0);
               else{
@@ -650,7 +655,7 @@
                 color=pack(rgb[p3]*tone[0]*ao,rgb[p3+1]*tone[1]*ao,rgb[p3+2]*tone[2]*ao)
               }
             }
-            st.zb[p]=d;st.al[p]=1;st.col[p]=color;st.idb[p]=o.id;st.em[p]=v.emis[i]
+            zb[p]=d;al[p]=1;col[p]=color;idb[p]=id;em[p]=emis[i]
           }
         }
       }
@@ -741,6 +746,17 @@
       return;
     }
     var idet = 1 / det, dux = by * idet, dvx = -ay * idet;
+    if(mode===1){
+      // Shadows are a union; overlapping plates need no extra occupancy lookup.
+      for(var sy=y0;sy<=y1;sy++){
+        var delta=sy+.5-sy0,startX=x0+.5-sx0;
+        var su=(startX*by-delta*bx)*idet,sv=(ax*delta-ay*startX)*idet;
+        for(var sp=sy*W+x0,last=sy*W+x1;sp<=last;sp++,su+=dux,sv+=dvx){
+          if(!sh[sp]&&su>=0&&sv>=0&&su<w&&sv<h&&occ[zBase+(sv|0)*w+(su|0)])sh[sp]=1
+        }
+      }
+      return
+    }
     for (var y = y0; y <= y1; y++) {
       var dy = y + 0.5 - sy0, dx = x0 + 0.5 - sx0;
       var u = (dx * by - dy * bx) * idet, v = (ax * dy - ay * dx) * idet;

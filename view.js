@@ -245,7 +245,20 @@ class Renderer{
  }
  return this.bg
  }
+ // A single slow image upload must not make the screen flicker. Drop cosmetic
+ // layers only after sustained load, then require two seconds of headroom.
+ sampleCost(ms){
+   if(settings.low||!(ms>=0)||ms>250)return;
+   if(!this.trimEffects){
+     this.pressure=max(0,this.pressure+(ms>19?2:-1));
+     if(this.pressure>=24){this.trimEffects=true;this.calm=0}
+   }else{
+     this.calm=ms<12?this.calm+1:max(0,this.calm-5);
+     if(this.calm>=120){this.trimEffects=false;this.pressure=0}
+   }
+ }
  reset(g){
+ this.pressure=0;this.calm=0;this.trimEffects=false;
  this.tiles.clear();this.floorFor(g);this.cx=g.x;this.cy=g.y;this.lastFrame=g.frame;this.resize()
  }
  // Draw just this obstacle into a reusable buffer. Cut away only pixels under
@@ -272,6 +285,7 @@ class Renderer{
  draw(g,input,stick){
  // One logical pixel grid across the street, weapons and the animated hull.
  // UI is rendered after the single nearest-neighbour upscale.
+ const lean=settings.low||this.trimEffects;
  const W=this.W,H=this.H;
  if(!this.world||this.world.height!==Math.ceil(H)){
    this.world=surface(W,Math.ceil(H));this.worldCtx=this.world.getContext('2d')
@@ -303,7 +317,7 @@ class Renderer{
  line(c,i*LIMIT,-LIMIT,i*LIMIT,LIMIT,accent,3);line(c,-LIMIT,i*LIMIT,LIMIT,i*LIMIT,accent,3)
  }
  // The street lights switch to emergency power, then the sky warms before extraction.
- if(!settings.low&&!g.practice){
+ if(!lean&&!g.practice){
    const phase=min(1,max(0,(t-73)/12)),dawn=min(1,max(0,(t-210)/21));
    c.save();c.globalAlpha=phase*(1-dawn);rect(c,-X,-Y,W,H,'#170d40'+'46');
    c.globalAlpha=dawn;rect(c,-X,-Y,W,H,'#f76e2320');
@@ -328,7 +342,7 @@ class Renderer{
    const art=siteImage(g,landmark),width=Math.round(max(93,w.w+17)),height=Math.round(min(190,width*art.height/art.width));
    const cx=Math.round(w.x+w.w*.5),ink=siteTypes[landmark.k][2];
    contactShade(c,cx,front-12,width*.55,24);
-   if(!settings.low)glow(c,cx,front-height*.54,width*.93,ink+'65');
+   if(!lean)glow(c,cx,front-height*.54,width*.93,ink+'65');
    raise(front,()=>this.cover(art,cx-width*.5,front-height+4,width,height,g,sprite));continue
  }
  if(w.kind===6||w.kind===7){
@@ -340,7 +354,7 @@ class Renderer{
    const art=townProp(g.d,w.kind,w.id%(g.d===0||g.d===6?5:3));
    const width=w.w+19,height=min(w.h+80,max(w.h+12,Math.round(art.height*width/art.width)));
    contactShade(c,cx+3,cy-w.h*.32,w.w*.56,w.h*.40);
-   if(!settings.low){
+   if(!lean){
      glow(c,cx,cy-10,width*.6,accent+'32');
      if(g.d===0&&w.kind!==2&&w.kind!==3)for(let n of [-1,1])glow(c,cx+n*width*.24,cy-24,31,'#ff742851')
    }
@@ -351,7 +365,7 @@ class Renderer{
  raise(front,()=>this.cover(this.tiles.get(w),Math.round(w.x)-31,Math.round(w.y)-84,180,200,g,sprite))
  }
  c.globalAlpha=1;
- if(!settings.low){
+ if(!lean){
  c.globalCompositeOperation='screen';
  let day=g.d===0||g.d===2||g.d===7;
  glow(c,90-X,145-Y,240,accent+'28');
@@ -434,7 +448,7 @@ class Renderer{
    if(e.hp<e.maxhp){rect(c,x-13,y+16,26,4,'#0b1728');rect(c,x-12,y+17,24*e.hp/e.maxhp,2,'#ffbc43')}
    return
  }
- if(e.flash>.022&&!settings.low)c.filter=e.flash>.058?'brightness(2.4)':'brightness(1.45)';
+ if(e.flash>.022&&!lean)c.filter=e.flash>.058?'brightness(2.4)':'brightness(1.45)';
  vox(c,e.boss?'bosses':'kaiju',e.boss?g.d:e.type,x,y+(e.type===8?10:0),-e.a,e.stun>0?2:Math.floor(t*5)%2,e.boss?1.37:e.elite?2:1.29);c.filter='none';
  if(e.legend)tagPlate(c,'遗迹守卫',x,y-52,'#f4c1ff',12);
  if(e.donor!=null){
@@ -509,7 +523,7 @@ class Renderer{
  if(f.kind==='pop'){
  let b=Math.ceil((1-n)*7);
  rect(c,f.x-b*1.6,f.y-b,b*3.2,b*2,'#ffa54c');rect(c,f.x-b,f.y-b*1.5,2*b,b*3,'#ffdc7c');rect(c,f.x-b*.5,f.y-b*.5,b,b,'#ffffe1');
- for(let k=0;k<(settings.low?3:8);k++){let a=k*2.4+f.x,r=f.r*n*(1-k*.048);rect(c,f.x+cos(a)*r,f.y+sin(a)*r,4,4,k%2?'#fff7a5':f.c)}
+ for(let k=0;k<(lean?3:8);k++){let a=k*2.4+f.x,r=f.r*n*(1-k*.048);rect(c,f.x+cos(a)*r,f.y+sin(a)*r,4,4,k%2?'#fff7a5':f.c)}
  }
  c.globalAlpha=1
  })
@@ -521,7 +535,7 @@ class Renderer{
  if(g.active&&age<1.46){
    const tension=fusionCurve(age,0,.21)*(1-fusionCurve(age,.91,1.44));
    rect(c,-X,-Y,W,H,'rgba(3,9,23,'+(.32*tension)+')');
-   if(!settings.low){
+   if(!lean){
      c.globalAlpha=tension;
      glow(c,g.x,g.y-21,104,flareColor(g.route)+'98');
      for(let i=0;i<23;i++){
@@ -533,12 +547,20 @@ class Renderer{
    }
  }
  if(impact)glow(c,g.x,g.y-12,150*impact+10,'#ffcb7399');
- sprite=avatar(c,g.m,g.x,combatY(g),g.aim,combatPose(g),combatScale(g),g.route,g.over,g.arm,g.challenge?0:profile.paint,g.level>=2,t,g.salvo,g);
+ sprite=avatar(c,g.m,g.x,combatY(g),g.aim,combatPose(g),combatScale(g),g.route,g.over,g.arm,g.challenge?0:profile.paint,g.level>=2,t,g.salvo,g,lean);
  for(const f of g.effects)if(f.kind==='recover'){
    const v=f.t/f.max,dx=g.x+(f.x-g.x)*v,dy=g.y+(f.y-g.y)*v-64*sin(v*Math.PI);
    glow(c,dx,dy,37,f.c+'90');drawFit(c,graftArt(f.id),dx,dy,32,38)
  }
  coupling(c,g.x,combatY(g),g.over,1,g.route);
+ if(g.braceUntil>g.frame){
+   const hot=g.clutchAt===g.comboAt,cy=combatY(g),wide=body*14+48;
+   for(let i=0;i<16;i++){
+     const a=TAU*i/16+t*1.8,dx=Math.round((g.x+cos(a)*wide)/2)*2,dy=Math.round((cy+sin(a)*wide*.84)/2)*2;
+     rect(c,dx-3,dy-3,8,8,'#0d263d');rect(c,dx-2,dy-2,5,5,hot?'#ffbb46':'#5affd7');
+     rect(c,dx-2,dy-2,4,2,'#fcffff')
+   }
+ }
  for(const f of g.effects)if(f.kind==='muzzle'&&avatar.exposed(g,f))muzzleFlash(c,f,1-f.t/f.max);
  const counterAge=g.t-g.lastDodge;
  if(counterAge>=0&&counterAge<.48){
@@ -654,7 +676,13 @@ class Renderer{
    if(g.practice&&g.targetScore!=null)tagPlate(c,'目标 '+(g.targetScore+1)+' 击破',320,top+87,'#8dffde');
  }
  const reversed=!danger&&!stay&&g.frame-g.reflectAt<59;
- if(reversed)msg='反夺轨道炮 · 冲刺重置';
+ if(!danger&&!stay&&g.frame-g.breakerAt<30)msg='破甲弹命中 ×'+g.breakerShots;
+ if(!danger&&!stay&&g.frame-g.bankAt<76)msg=(g.bankAt===g.reflectAt?'反夺成功':'挡伤反击')+' · 首领破甲弹 '+g.breakers+'/3';
+ if(reversed)msg=g.bankAt===g.reflectAt?'反夺 · 冲刺重置 · 破甲弹 +1':'反夺轨道炮 · 冲刺重置';
+ if(g.breakers&&!e&&!g.reprise){
+   panelCut(c,145,top+74,75,22,'#101626e3');
+   label(c,'破甲 '+g.breakers+'/3',182,top+89,12,'#ffd56d')
+ }
  if(!msg&&g.canSummon&&g.trip.chip>=0&&t%24<3)msg='可提前迎战 · 打开街区图';
  if(g.runes?.length){
    const x=64,y=top+72;meter(c,x,y,74,3,g.linkMeter/8,links[g.runes[0]][2],8)
