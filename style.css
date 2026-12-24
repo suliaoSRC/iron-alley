@@ -278,3 +278,33 @@ button.mission{padding:4px 11px 5px 6px;gap:12px;background:linear-gradient(105d
 .chips .slot img{width:34px;height:34px}
 .chips .empty{display:grid;place-content:center;color:#839eb2;text-align:center;border-style:dashed}
 @media(max-width:360px){.slot b{font-size:12px}.slot img{width:34px;height:34px}.chips .slot b{font-size:10px}.landingCard img{width:42px;height:48px}.landingCard p{font-size:11px}}
+
+
+.offer.match{border-color:var(--gear);background:linear-gradient(105deg,#203f4c,#123139 65%,#112d39)}
+.offer.match small,.duetInfo{color:var(--gear,#91f8db)}
+.offer.match .itemart{box-shadow:inset 0 0 0 2px var(--gear)}
+
+
+
+.pairPlan{display:grid;grid-template-columns:68px minmax(0,1fr);gap:10px;align-items:center}
+.pairPlan img{display:block;width:66px;height:62px;object-fit:contain;image-rendering:pixelated}
+.pairPlan small{color:#b2ccd2;font-size:12px}
+.pairPlan p{margin:5px 0;font-size:13px;line-height:1.5}
+.pairPlan button{width:100%;font-size:14px}
+.planRun{display:grid;gap:4px;text-align:center;background:#173541;border:1px solid #67dbce;padding:12px;color:#acffde}
+.planRun small{color:#dfedf5;font-size:12px}
+
+
+
+.recapHead h1{margin:3px 0}
+.recapHead p{margin:4px auto}
+.recapHead .battleStats{font-weight:700;color:#dbeaff}
+.recap .planRun{grid-template-columns:31% 1fr;align-items:center;padding:9px 4px;gap:4px;text-align:left}
+.planRun img{width:50%;height:auto;image-rendering:pixelated}
+.planRun b{font-size:15px;color:#ffe395}
+.planRun small{display:block;margin-top:3px}
+.battleLog{background:#0c1a2e;border:1px solid #405c78;padding:0 10px;font-size:13px}
+.battleLog summary{cursor:pointer;line-height:20px;padding:12px 0;color:#ddf0ff;font-weight:bold}
+.battleLog summary span{font-size:11.5px;color:#96c8df}
+.battleLog .banner{margin:8px 0}
+@media(max-width:350px){.planRun small{font-size:11px}.planRun b{font-size:14px}}

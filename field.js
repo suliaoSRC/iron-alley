@@ -391,3 +391,26 @@ function firingBay(c,demo,q,age){
  c.save();c.beginPath();c.rect(-174,-146,348,292);c.clip();
  c.translate(-50,-6);c.scale(.92,.92);demo(c,age-3.34);c.restore()
 }
+
+
+// Reversed batteries share their telegraph's endpoints and full hit width.
+function returnSalvo(c,f,n){
+ const dx=f.ex-f.x,dy=f.ey-f.y,d=len(dx,dy)||1;
+ const nx=-dy/d,ny=dx/d,side=f.r*(.4+.6*min(1,5*n));
+ const width=n<.24?11:n<.6?7:4;
+ stitches(c,f.x,f.y,f.ex,f.ey,width+6,'#0a3545');
+ stitches(c,f.x,f.y,f.ex,f.ey,width+2,'#17cfc7');
+ stitches(c,f.x,f.y,f.ex,f.ey,width,'#eaffef');
+ for(let j=-1;j<=1;j+=2){
+   const x=f.x+side*nx*j,y=f.y+side*ny*j;
+   stitches(c,x,y,x+dx,y+dy,3,'#84ffde',10);
+   for(let k=0;k<7;k++){
+     const t=(k+n*2)/7;
+     if(t>1)break;
+     const px=f.x+dx*t,py=f.y+dy*t,h=side*j;
+     stitches(c,px,py,px+h*nx+ny*13,py+h*ny-nx*13,3,'#68fff1');
+     const u=Math.round(px+h*nx+ny*13),v=Math.round(py+h*ny-nx*13);
+     rect(c,u-3,v-3,7,7,'#152d45');rect(c,u-2,v-2,5,5,'#fff1a6')
+   }
+ }
+}

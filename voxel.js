@@ -579,7 +579,14 @@
         if(z===last||!occ[i+area])faces[5].push(i)
       }
     }
-    const shell={bounds:v.bounds,faces:faces.map(a=>new Uint32Array(a))};
+    const shell={bounds:v.bounds,faces:faces.map(a=>{
+      const coords=new Uint32Array(a.length*2);
+      for(let j=0;j<a.length;j++){
+        const i=a[j],z=i/area|0,y=(i-z*area)/w|0,x=i-z*area-y*w;
+        coords[j*2]=i;coords[j*2+1]=x+(y<<10)+(z<<20)
+      }
+      return coords
+    })};
     shells.set(v,shell);return shell
   }
   // Orthographic projection in device-independent model units. Resolution
@@ -597,6 +604,17 @@
       basis[k+6]=(forward*cam.cosE-R[k+6]*cam.sinE)*scale
     }
     const origin=st.project(T[0],T[1],T[2]);
+    // Tight conservative screen bounds with one extra pixel for the silhouette.
+    if(st.tight){
+      const x=origin.x*rate+v.n*.5*basis[2],y=origin.y*rate+v.n*.5*basis[5];
+      const hx=.5*(v.w*Math.abs(basis[0])+v.h*Math.abs(basis[1])+v.n*Math.abs(basis[2]))+2;
+      const hy=.5*(v.w*Math.abs(basis[3])+v.h*Math.abs(basis[4])+v.n*Math.abs(basis[5]))+2;
+      st.tight.x=Math.min(st.tight.x,Math.floor(x-hx));st.tight.y=Math.min(st.tight.y,Math.floor(y-hy));
+      st.tight.r=Math.max(st.tight.r,Math.ceil(x+hx));st.tight.b=Math.max(st.tight.b,Math.ceil(y+hy))
+    }
+    const L0=R[0]*st.env.lx+R[3]*st.env.ly+R[6]*st.env.lz;
+    const L1=R[1]*st.env.lx+R[4]*st.env.ly+R[7]*st.env.lz;
+    const L2=R[2]*st.env.lx+R[5]*st.env.ly+R[8]*st.env.lz;
     const sx=origin.x*rate-v.w*.5*basis[0]-v.h*.5*basis[1];
     const sy=origin.y*rate-v.w*.5*basis[3]-v.h*.5*basis[4];
     const sd=origin.d-v.w*.5*basis[6]-v.h*.5*basis[7];
@@ -609,8 +627,8 @@
       const x0=Math.min(0,ax)+Math.min(0,bx),x1=Math.max(0,ax)+Math.max(0,bx);
       const y0=Math.min(0,ay)+Math.min(0,by),y1=Math.max(0,ay)+Math.max(0,by);
       const ox=sx+side*basis[k]-.5,oy=sy+side*basis[k+3]-.5,od=sd+side*basis[k+6];
-      for(let j=0;j<list.length;j++){
-        const i=list[j],z=i/v.area|0,y=(i-z*v.area)/v.w|0,x=i-z*v.area-y*v.w;
+      for(let j=0;j<list.length;j+=2){
+        const i=list[j],xyz=list[j+1],z=xyz>>>20,y=(xyz>>>10)&1023,x=xyz&1023;
         const X=ox+x*basis[0]+y*basis[1]+z*basis[2];
         const Y=oy+x*basis[3]+y*basis[4]+z*basis[5];
         const D=od+x*basis[6]+y*basis[7]+z*basis[8];
@@ -623,7 +641,15 @@
             if(a<-.000001||a>=.999999||beta<-.000001||beta>=.999999)continue;
             const p=py*W+px,d=D+a*basis[u+6]+beta*basis[b+6];
             if(d>=st.zb[p]-Z_EPS)continue;
-            if(!color)color=shadeVox(v,i,R,st.env,o.tint,0);
+            if(!color){
+              if(v.emis[i]||o.tint)color=shadeVox(v,i,R,st.env,o.tint,0);
+              else{
+                const nd=v.nx[i]*L0+v.ny[i]*L1+v.nz[i]*L2,e=st.env;
+                const tone=nd>.78?e.hi:nd>.28?e.lit:nd>-.16?e.mid:e.sh;
+                const ao=v.ao[i],p3=i*3,rgb=v.rgb;
+                color=pack(rgb[p3]*tone[0]*ao,rgb[p3+1]*tone[1]*ao,rgb[p3+2]*tone[2]*ao)
+              }
+            }
             st.zb[p]=d;st.al[p]=1;st.col[p]=color;st.idb[p]=o.id;st.em[p]=v.emis[i]
           }
         }
@@ -791,7 +817,8 @@
   Stage.prototype.outlinePass = function () {
     var W = this.w, H = this.h, col = this.col, al = this.al, idb = this.idb, zb = this.zb, e = this.env;
     var ol = pack(e.outline[0], e.outline[1], e.outline[2]), inner = this.inner;
-    for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
+    var t=this.tight,l=t?Math.max(0,t.x):0,r=t?Math.min(t.r,W):W,b=t?Math.min(t.b,H):H;
+    for (var y = t?Math.max(0,t.y):0; y < b; y++) for (var x = l; x < r; x++) {
       var p = y * W + x;
       if (!al[p]) {
         if ((x > 0 && al[p - 1]) || (x < W - 1 && al[p + 1]) || (y > 0 && al[p - W]) || (y < H - 1 && al[p + W])) col[p] = ol;

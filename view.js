@@ -167,6 +167,7 @@ function dangerCue(g,boss){
  for(let w of g.warnings)if(w.t<=w.max&&(!next||w.t<next.t)&&
      !(g.guard>w.t&&w.reason==='敌方火力')&&warningCovers(w,g))next=w;
  if(!next)return '';
+ if(next.carrier!=null)return !g.dashWait&&g.mobs.some(m=>m.id===next.carrier&&m.hp>0)?'侧移或冲撞金芯反击':'轨道炮 · 侧移离开火线';
  return ({ray:'横移躲开火线',spot:'离开红圈',ring:'避开红色环带',out:'进入安全圈'})[next.k]
 }
 function contactShade(c,x,y,w,h){
@@ -418,6 +419,14 @@ class Renderer{
    glow(c,x,y-10,43,'#ff9b1680');
    drawFit(c,reactorCarrier(e.a),x,y-8+bob,48,48);
    const Y=Math.round(y-37+bob);
+   if(e.battery&&g.warnings.some(w=>w.carrier===e.id)){
+     for(let n=-1;n<=1;n+=2){
+       const x0=Math.round(x)+n*22;
+       rect(c,x0-3,Y+11,7,18,'#261819');
+       rect(c,x0-2,Y+12,5,13,'#f85732');
+       rect(c,x0-1,Y+13,3,5,'#fff7a1')
+     }
+   }
    for(const s of [-1,1])for(let i=0;i<5;i++){
      rect(c,Math.round(x)+s*i*2-2,Y-i,4,5,'#451d0d');
      rect(c,Math.round(x)+s*i*2-2,Y-i,4,3,'#ffdf65')
@@ -480,8 +489,9 @@ class Renderer{
  }
  for(let f of g.effects){
  if(f.kind==='muzzle'||f.kind==='recover')continue;
- raise(f.kind==='beam'||f.kind==='strike'?feet-.01:f.y,()=>{
+ raise(f.kind==='beam'||f.kind==='strike'||f.kind==='reversal'?feet-.01:f.y,()=>{
  let n=1-f.t/f.max;c.globalAlpha=1-n;
+ if(f.kind==='reversal')returnSalvo(c,f,n);
  if(f.kind==='impact')strikeSprite(c,f,n);
  if(f.kind==='arc')cableArc(c,f,n);
  if(f.kind==='drive'){
@@ -643,6 +653,8 @@ class Renderer{
    }
    if(g.practice&&g.targetScore!=null)tagPlate(c,'目标 '+(g.targetScore+1)+' 击破',320,top+87,'#8dffde');
  }
+ const reversed=!danger&&!stay&&g.frame-g.reflectAt<59;
+ if(reversed)msg='反夺轨道炮 · 冲刺重置';
  if(!msg&&g.canSummon&&g.trip.chip>=0&&t%24<3)msg='可提前迎战 · 打开街区图';
  if(g.runes?.length){
    const x=64,y=top+72;meter(c,x,y,74,3,g.linkMeter/8,links[g.runes[0]][2],8)
@@ -650,7 +662,7 @@ class Renderer{
  if(!danger&&!e&&g.frame-g.frenzyAt<57)tagPlate(c,'瞬击  × '+g.volleyPeak,195,top+151,'#ffd879',15);
  else if(!danger&&!e&&g.frame-g.linkAtMod<42&&g.linkProcs%5===1)tagPlate(c,linkInfo(g)[0],195,top+151,links[g.runes[0]][2],12);
  if(!msg&&g.trip.job&&g.trip.chip<0&&!g.practice&&!e&&!g.endless)battleLine(c,g,'探索 · '+jobHint(g),top+117,false,'#84ffe8');
- if(msg)battleLine(c,g,msg,top+(e?135:117),!!danger,stay?'#80ffde':'#ffca6a',urgent);
+ if(msg)battleLine(c,g,msg,top+(e?135:117),!!danger,stay||reversed?'#80ffde':'#ffca6a',urgent);
  if(!danger&&!stay&&!g.practice&&!bay&&!g.reprise&&!g.siege?.lock)drawGuide(c,g,W,H,X,Y,top);
  if(g.frame-g.linkAt<31&&!danger&&!stay&&!(g.chainHits>=2&&g.frame-g.chainFrame<54)){
    const life=(g.frame-g.linkAt)/31;

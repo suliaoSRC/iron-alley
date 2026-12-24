@@ -100,6 +100,7 @@ function inventory(saved=false,tab=0){
  const rune=linkInfo(g);
  let main='<div class="fitting">'+cell(g.route>=0?'evo':'core',g.route>=0?g.route:0,g.route>=0?routes[g.route][0]:rigs[g.m][1],g.stance==null?'主机 · '+rigs[g.m][1]:g.stance?endMods[g.stance][0]:finishers[g.m][0])+cell(g.proto!=null?'proto':'core',g.proto??0,prototypes[g.proto]?.[0]||'实验武器',g.recast?'已改铸':g.proto!=null?'实验挂载':'2 级解锁')+'</div>';
  main+='<div class="nextPart">'+nextAssembly(g)+'</div>'+gun(0)+gun(1)+(g.arm.length>2?gun(2):'');
+ if(tandemTip(g))main+='<div class="nextPart duetInfo">'+tandemTip(g)+'</div>';
  main+='<div class="rackline">芯片　'+g.chips.length+'/4<small>同名可强化　·　Ⅱ 级封顶</small></div><div class="chips">'+[0,1,2,3].map(j=>{
    const id=g.chips[j];return id==null?'<div class="empty">＋<small>空槽</small></div>':cell('circuit',id,circuits[id][0],g.tuned.includes(id)?'Ⅱ 强化':'Ⅰ')
  }).join('')+'</div>';
@@ -235,6 +236,11 @@ function recordRuin(g){
  pages[g.d]=stage;save();autoSave()
 }
 function book(view=0){
+ if(view===6){
+   const best=profile.tandems||{},total=tandemPlans.filter((_,i)=>best[i]>=3).length;
+   const cards=tandemPlans.map(([a,b,name,trigger,desc,col],i)=>'<div class="panel pairPlan"><div><img alt="" src="'+itemPreview('half',a)+'"><img alt="" src="'+itemPreview('half',b)+'"></div><div><b style="color:'+col+'">'+name+'</b><small>　'+planRecord(best,i)+'</small><p>'+planRoute(i)+'</p><p>'+trigger+' · '+desc+'</p>'+btn('focus:'+(a*2),profile.focusGun===a*2?'取消指定':'指定前件 · '+addons[a*2][1])+'</div></div>').join('');
+   return sheet('联装手册　'+total+'/8','<div class="stack"><div class="banner">一局主动发动 3 次即掌握。自动首发和撞芯赠送不计入。指定前件每局消耗 1 次重选，4 级选前件，8 级起找搭档。</div>'+cards+'</div>','','book:1')
+ }
  if(view===5){
    const done=Object.keys(profile.ruinBook||{}).length;
    const cards=lostPlaces.map((a,i)=>{
@@ -256,7 +262,7 @@ function book(view=0){
    const desc=view===0?r[2]+'。'+weaponBook[i][0]+' · '+weaponBook[i][1]:view===1?r[3]+'。配 '+circuits[recipes[i][0]][0]+' → '+recipes[i][1]+' · '+recipes[i][2]:view===2?mods[i]:got.includes(i)?'已收入机库陈列架':'探索远处的街口，寻找发光模型';
    return `<div class="panel catalog"><img alt="" src="${src}"><div><div class="row"><strong class="${got.includes(i)?'gold':''}">${name}</strong><small class="right">${got.includes(i)?'已发现':'未发现'}</small></div><p class="mint">${text}</p><p>${desc}</p>${view===1?btn('focus:'+i,profile.focusGun===i?'✓ 已指定 · 取消':'指定这门副炮',profile.focusGun===i?'selected':''):''}</div></div>`
  }).join('');
- sheet('收藏图鉴　'+got.length+'/'+list.length,'<div class="stack">'+(view===3?btn('book:5','遗迹手册 · '+Object.keys(profile.ruinBook||{}).length+'/12　　查看秘藏','gold'):view===1?'<div class="banner">指定一门副炮<p>普通新局消耗 1 次重选，4 级必出该前件。下一次升级选对应武器，直到取消前每局生效。</p></div>'+btn('book:4','实验武器 8 件　·　双重共鸣 15 组','mint'):'')+items+'</div>','<div class="tabs">'+['进化','武装','改装','藏品'].map((s,i)=>btn('book:'+i,s,i===view?'selected':'')).join('')+'</div>')
+ sheet('收藏图鉴　'+got.length+'/'+list.length,'<div class="stack">'+(view===3?btn('book:5','遗迹手册 · '+Object.keys(profile.ruinBook||{}).length+'/12　　查看秘藏','gold'):view===1?'<div class="banner">指定一门副炮<p>普通新局消耗 1 次重选，4 级必出该前件。下一次升级选对应武器，直到取消前每局生效。</p></div>'+btn('book:6','联装手册 · '+Object.values(profile.tandems||{}).filter(n=>n>=3).length+'/8','gold')+btn('book:4','实验武器 8 件　·　双重共鸣 15 组','mint'):'')+items+'</div>','<div class="tabs">'+['进化','武装','改装','藏品'].map((s,i)=>btn('book:'+i,s,i===view?'selected':'')).join('')+'</div>')
 }
 function challenge(s=''){
  let args=parseCode(s),d=args?args[0]:profile.zone;
@@ -283,10 +289,10 @@ function sortRecord(a,b){
 }
 
 let pending=null;
-function start(d=profile.zone,m=profile.mech,s=Math.floor(rand()*4294967296),ch=false){
+function start(d=profile.zone,m=profile.mech,s=Math.floor(rand()*4294967296),ch=false,focus=profile.focusGun){
  if(!ch&&(!openZone(d)||!own(m)))return;
- if(stashed&&!ch){pending=[d,m,s,ch];dialog('menu',`<h2>上次战斗还未结束</h2><p>${districts[stashed.d][0]}　${clock(stashed.t)}　${rigs[stashed.m][0]}</p>${btn('resumeSaved','继续之前的战斗','primary')+btn('overwrite','放弃上局，重新出击')+btn('home','返回')}`);return}
- game=new Run(d,m,s,ch,profile.trait);focusMount(game,profile.focusGun);
+ if(stashed&&!ch){pending=[d,m,s,ch,focus];dialog('menu',`<h2>上次战斗还未结束</h2><p>${districts[stashed.d][0]}　${clock(stashed.t)}　${rigs[stashed.m][0]}</p>${btn('resumeSaved','继续之前的战斗','primary')+btn('overwrite','放弃上局，重新出击')+btn('home','返回')}`);return}
+ game=new Run(d,m,s,ch,profile.trait);focusMount(game,focus);
  if(!ch){profile.zone=d;profile.mech=m;save();autoSave()}
  render.reset(game);play()
 }
@@ -330,15 +336,16 @@ function pick(){
  const cards=g.cards(),order=cards.length===4?[3,0,1,2]:[0,1,2];
  const choices=order.map(i=>{
    const [k,id,name,desc,tag]=cards[i];
-   const color=k==='proto'?prototypes[id][3]:k==='link'?links[id][2]:k==='graft'?graftBook[id][2]:k==='circuit'?(tag==='危险改装'?'#ff8868':'#bbaaff'):k==='core'?tagColor.core[id]:k==='evo'?tacticInk[tactics[id][1]]:tagColor[k]||'#84ffde';
+   const plan=tandemPreview(g,k,id);
+   const color=plan?plan[5]:k==='proto'?prototypes[id][3]:k==='link'?links[id][2]:k==='graft'?graftBook[id][2]:k==='circuit'?(tag==='危险改装'?'#ff8868':'#bbaaff'):k==='core'?tagColor.core[id]:k==='evo'?tacticInk[tactics[id][1]]:tagColor[k]||'#84ffde';
    const forging=craftPreview(g,k,id);
    const picture=forging!=null?itemPreview('forged',forging):k==='local'?kitIcon(g.d).toDataURL():itemPreview(k,id,g.m,g.challenge?0:profile.paint);
-   const label=k==='evo'?routes[id][1]+' → '+formNames[id]:k==='half'?(tag==='指定图纸'?'指定 · ':tag==='已有合成芯片'?'芯片就绪 · ':'试装 · ')+familyTips[id]:k==='add'?tag:k==='boost'?'立即生效':tag;
-   const text=k==='half'?'可组装'+desc:desc;
-   return btn('choose:'+i,`<div class="itemart"><img src="${picture}" alt="${k==='evo'?formNames[id]:name}"></div><span class="iteminfo"><small>${label}</small><strong>${name}${k==='evo'?'<i class="tactic">'+tactics[id][0]+'</i>':''}</strong><span class="sub">${text}</span></span>`,'pick offer'+(k==='local'?' local':''),'style="--gear:'+color+'"')
+   const label=plan?'联装 · '+plan[2]+' / '+plan[3]:k==='evo'?routes[id][1]+' → '+formNames[id]:k==='half'?(tag==='指定图纸'?'指定 · ':tag==='已有合成芯片'?'芯片就绪 · ':'试装 · ')+familyTips[id]:k==='add'?tag:k==='boost'?'立即生效':tag;
+   const text=plan?(k==='half'?desc+' · '+plan[4]:desc):k==='half'?'可组装'+desc:desc;
+   return btn('choose:'+i,`<div class="itemart"><img src="${picture}" alt="${k==='evo'?formNames[id]:name}"></div><span class="iteminfo"><small>${label}</small><strong>${name}${k==='evo'?'<i class="tactic">'+tactics[id][0]+'</i>':''}</strong><span class="sub">${text}</span></span>`,'pick offer'+(plan?' match':'')+(k==='local'?' local':''),'style="--gear:'+color+'"')
  }).join('');
  const hint=refit?'改装 '+(g.patches+1)+'/3 · 选取后修复 6 点':treasure?'探索奖励　/　不消耗等级':lv===3?'已装 '+rigs[g.m][1]+'　·　图为过载形态':g.half>=0?'已持有 '+addons[g.half*2][1]+'　·　强化会保留前件':'战斗暂停　·　三选一';
- const details=cards[0][0]==='link'?'命中、击破蓄能 · 冲刺补半条':cards.some(v=>v[0]==='sync')?'双超武联动 · 满级后拾取经验装填':cards.some(v=>v[0]==='circuit')?'改装槽 '+g.chips.length+'/4　·　同名强化不占槽':hint;
+ const details=cards.some(a=>tandemPreview(g,a[0],a[1]))?(g.half<0?'联装可解锁协同技 · 重选不保留':'任一副炮均可联装 · 装好自动首发'):cards[0][0]==='link'?'命中、击破蓄能 · 冲刺补半条':cards.some(v=>v[0]==='sync')?'双超武联动 · 满级后拾取经验装填':cards.some(v=>v[0]==='circuit')?'改装槽 '+g.chips.length+'/4　·　同名强化不占槽':hint;
  dialog('pick',`<div class="pickTitle"><small class="mint">${scrap?'猎装回收　/　'+(fittedLabel(g)||'本局可移植两件'): (refit?'突破':treasure?'密库已开启':'LV.'+pad(lv))+'　/　'+details}</small><h2>${title}</h2></div>
  ${choices}
  ${scrap?'<p class="center">移植炮命中 4 次联动，合体只需 2 次</p>':!treasure&&!refit&&lv>3?btn('reroll',g.rerolls?'重新抽取　× '+g.rerolls:'本局重选已用完','',g.rerolls?'':'disabled'):'<p class="center">本局持续生效</p>'}`)
@@ -504,7 +511,17 @@ function settle(){
  }
  record={id,d,m:g.m,mode:v,t:max(0,g.time),route:g.route,arm:[...g.arm],paint:ch?0:profile.paint,win,kills:g.kills,first,hits:g.hits,hp:g.hp/g.maxhp,remain:g.boss?g.boss.hp/g.boss.maxhp:1,code:g.code,prize,explored:g.trip.sites.filter(p=>p.done).length,chip:g.trip.chip,dodges:g.dodges||0,over:g.overCount,reason:g.reason};
  record.buried=g.trip.hunt?.found||0;record.ruins=g.trip.ruins?.filter(p=>p.done).length||0;record.rams=g.rams||0;record.longest=g.longest||0;record.dashes=g.dashes||0;
- record.grafts=g.grafts.slice();record.ranks=g.ranks.slice();record.linkCount=g.linkCount||0;
+ if(!v){
+   const book=profile.tandems??={};
+   if(g.joint){
+     const k=g.joint.id,n=book[k]||0;
+     record.manual=g.manualCombos||0;record.mastered=n<3&&record.manual>=3;
+     book[k]=max(n,record.manual)
+   }
+   record.goal=planGoal(record,book)
+ }
+ record.reflections=g.reflections||0;
+ record.comboCount=g.comboCount||0;record.grafts=g.grafts.slice();record.ranks=g.ranks.slice();record.linkCount=g.linkCount||0;
  record.proto=g.proto;record.runes=g.runes;record.recast=g.recast;record.linkProcs=g.linkProcs||0;record.front=frontScore(g);record.chips=g.chips.slice();record.stance=g.stance;record.syncShots=g.syncShots||0;record.relays=g.relays||0;
  profile.lastID=id;profile.last=record;profile.log.unshift(record);
  const buckets={};profile.log=profile.log.sort((a,b)=>a.mode-b.mode||sortRecord(a,b)).filter(r=>{let k=r.mode+'_'+(r.mode===1?r.code:r.d);return (buckets[k]=(buckets[k]||0)+1)<=10});if(profile.log.length>420){profile.log=profile.log.sort((a,b)=>parseInt(b.id)-parseInt(a.id)).slice(0,420)}
@@ -536,15 +553,25 @@ function otherKit(g){
 function resultScreen(){
  const r=record,title=r.mode===2?'无尽结算':r.win?r.mode===1?'挑战成功':profile.clear.length===12?'全城复明':r.d===11?'封锁解除':'街区已收复':'机甲受损';
  let detail=r.mode===2?'突破 '+Math.floor(r.t/120)+' 轮，战役奖励已保留。':r.win?r.first?'首通解锁 · '+reward(r.d):'已击败 '+districts[r.d][1]:'最后一击 · '+r.reason+'　'+districts[r.d][8];
- dialog('result',`<div class="center"><small class="mint">${districts[r.d][0]}　/　${rigs[r.m][0]}</small><h1>${title}</h1><div class="bigNumber gold">${nice(r.t)}</div>${r.win&&profile.clear.length===12&&!r.mode?'<div class="city">'+districts.map((d,i)=>'<i style="--row:'+i+';--clr:'+d[4]+';height:'+(20+i*31%45)+'px"></i>').join('')+'</div><p>十二街区重新亮起。英雄，欢迎回家。</p>':''}
+ const next=r.goal!=null?tandemPlans[r.goal]:null;
+ const prompt=next?btn('planRun','<div><img alt="" src="'+itemPreview('half',next[0])+'"><img alt="" src="'+itemPreview('half',next[1])+'"></div><span><b>同图试新装 · '+next[2]+'</b><small>'+planRoute(r.goal)+' · '+next[3]+'</small><small>仅本局指定前件 · 耗 1 次重选</small></span>','planRun'):'';
+ dialog('result',`<div class="center recapHead"><small class="mint">${districts[r.d][0]}　/　${rigs[r.m][0]}</small><h1>${title}</h1><div class="bigNumber gold">${nice(r.t)}</div>${r.win&&profile.clear.length===12&&!r.mode?'<div class="city">'+districts.map((d,i)=>'<i style="--row:'+i+';--clr:'+d[4]+';height:'+(20+i*31%45)+'px"></i>').join('')+'</div><p>十二街区重新亮起。英雄，欢迎回家。</p>':''}
+ <p class="battleStats">击破 ${r.kills}　过载 ${r.over}　${r.mode?'受击 '+r.hits:'工坊券 +'+r.prize}</p>
+ <p class="gold">${detail}</p>
+ ${r.comboCount?'<p class="mint">'+(r.mastered?'新掌握 · ':'')+tandemHint(r)+'</p>':''}</div>
+ ${prompt}
+ <details class="battleLog"><summary>本局战报　<span>${r.arm.map(i=>partName(r,i)).join(' · ')||rigs[r.m][1]}</span></summary>
  ${r.ruins?'<p class="gold">'+(r.ruins===3?lostPlaces[r.d][0]+' · 秘藏 '+r.buried+'/3'+(r.mode?'':' · 已含奖励 8 券'):'遗迹 '+r.ruins+'/3 · 收复两处揭开地标')+'</p>':''}
- ${r.explored?'<p class="mint">探索 '+r.explored+' 处'+(r.chip>=0?'　·　'+chipName(r.d,r.chip):'')+'</p>':''}<p>击破 ${r.kills}　过载 ${r.over}　${r.mode?'':'工坊券 +'+r.prize}</p>
- ${r.longest||r.dashes?'<p class="gold">冲刺 '+r.dashes+'　撞破爆芯 '+r.rams+'　最高连锁 '+r.longest+'</p>':''}</div>
+ ${r.explored?'<p class="mint">探索 '+r.explored+' 处'+(r.chip>=0?'　·　'+chipName(r.d,r.chip):'')+'</p>':''}
+ ${r.longest||r.dashes?'<p class="gold">冲刺 '+r.dashes+'　撞破爆芯 '+r.rams+'　最高连锁 '+r.longest+'</p>':''}
  ${r.grafts?.length?'<p class="mint center">'+fittedLabel(r)+'　联动 '+r.linkCount+' 次</p>':''}
+ ${r.reflections?'<p class="mint center">反夺轨道炮 '+r.reflections+' 次</p>':''}
  ${r.front?'<p class="gold center">'+r.front+'</p>':''}
- <div class="banner">${detail}${r.proto!=null?'<p class="gold">'+prototypes[r.proto][0]+(r.recast?' · 改铸':'')+(r.runes?.length?'　'+linkInfo(r)[0]+' × '+r.linkProcs:'')+'</p>':''}<p>${r.route>=0?routes[r.route][0]:'基础机体'}　${r.arm.map(i=>partName(r,i)).join(' · ')}</p>${r.syncShots||r.relays?'<p>启动设施 '+r.relays+' 次　·　双炮联动 '+r.syncShots+' 次</p>':''}</div>
+ <div class="banner">${r.proto!=null?'<p class="gold">'+prototypes[r.proto][0]+(r.recast?' · 改铸':'')+(r.runes?.length?'　'+linkInfo(r)[0]+' × '+r.linkProcs:'')+'</p>':''}<p>${r.route>=0?routes[r.route][0]:'基础机体'}　${r.arm.map(i=>partName(r,i)).join(' · ')}</p>${r.syncShots||r.relays?'<p>启动设施 '+r.relays+' 次　·　双炮联动 '+r.syncShots+' 次</p>':''}</div>
+ </details>
  ${canReprise(game)?'<p class="gold center">'+clock(Math.ceil(game.tape.from/60))+'　'+replayStats(game.tape.base)+'</p>'+btn('fork','复战 15 秒 · 换成'+graftName(replayLoadout(game.tape))+'<small>'+kitEffect(replayLoadout(game.tape))+'</small>','primary'):''}
  ${r.win&&!r.mode?btn('map',r.d===11?'查看全城':'前往战役地图',canReprise(game)?'':'primary')+btn('endless','带当前装配继续无尽'):btn('retry',r.mode===2?'重新挑战街区':'再来一局','primary')}
+
  <div class="grid">${btn('poster','战绩分享')+btn('home','返回机库')}</div>`)
 }
 function replayResults(){
@@ -642,7 +669,7 @@ function handle(act){
    profile.focusGun=profile.focusGun===n?null:n;save();
    for(const el of list.querySelectorAll('[data-do^="focus:"]')){
      const on=el.dataset.do==='focus:'+profile.focusGun;
-     el.classList.toggle('selected',on);el.textContent=on?'✓ 已指定 · 取消':'指定这门副炮'
+     el.classList.toggle('selected',on);el.textContent=on?'✓ 已指定 · 取消':el.closest('.pairPlan')?'指定前件 · '+addons[Number(el.dataset.do.split(':')[1])][1]:'指定这门副炮'
    }break
  }
  case 'book':book(n);break;
@@ -665,6 +692,7 @@ function handle(act){
  case 'otherKit':beginReplay(otherKit(game));break;
  case 'leaveReplay':leaveReplay();break;
  case 'blueprint':blueprintRun();break;
+ case 'planRun':if(mode==='result'&&record?.goal!=null)start(record.d,record.m,parseCode(record.code)[2],false,tandemPlans[record.goal][0]*2);break;
  case 'retry':if(record.mode===1)start(...parseCode(record.code),true);else start(record.d,record.m);break;
  case 'poster':poster();break;
  case 'history':record=profile.log[n];game=null;poster();break;
@@ -807,6 +835,7 @@ function loop(now){
  if(g.chainFrame>frame)tone(420+g.chainHits*78,680+g.chainHits*102,.1,.042,'triangle');
  if(g.linkAtMod>frame)tone(386,820,.125,.023,'triangle');
  if(g.frenzyAt>frame||g.temperAt>frame){tone(220,650,.19,.05,'triangle');tone(520,1050,.23,.04,'sine',.09)}
+ if(g.comboAt>frame)latchNoise(970,.19,.09);
  if(g.syncAt>frame){tone(138,742,.17,.054,'triangle');latchNoise(163,.25,.08)}
  if(g.relayAt>frame)tone(440,1140,.25,.043,'sine');
  if(g.linkAt>frame){tone(680,1340,.115,.035,'triangle');tone(966,440,.19,.026,'sine',.07)}

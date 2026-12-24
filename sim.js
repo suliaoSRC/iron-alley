@@ -619,7 +619,7 @@ class Run {
  get req(){return this.level<15?thresholds[this.level]:[552,742,958,1174][this.patches]}
  get color(){return this.active?'#ffd563':rigs[this.m][7]}
  get atk(){return this.damage*(this.active?1.7:1)*(this.frame<this.trip?.hunt?.hot?1.35:1)}
- snapshot(light=false){return JSON.parse(JSON.stringify({...this,tape:light?undefined:this.tape,walls:null,effects:[],moving:false}))}
+ snapshot(light=false){return JSON.parse(JSON.stringify({...this,tape:light?undefined:this.tape,walls:null,effects:[]}))}
  static revive(o){
  const layout=o.trip?.ver>=2?(d,s)=>buildMap(d,s,o.trip.ver):buildMapLegacy;
  const g=Object.assign(Object.create(Run.prototype),o,{walls:layout(o.d,o.seed),effects:[]});
@@ -628,6 +628,7 @@ class Run {
  if(!g.tuned){g.tuned=[];g.chargeKills=0}
  if(g.d===11&&g.trip.job?.bridges)openSluices(g);
  restoreTerrain(g);
+ if(!g.joint&&g.arm?.length>=2)mountJoint(g);
  return g
  }
  cards(){
@@ -651,7 +652,13 @@ class Run {
  }else if(this.arm.length<(lv>=8?2:1)){
  let a=familyTips.map((_,i)=>i).filter(i=>!this.arm.some(v=>v>>1===i));
  const ready=lv===4&&this.focusGun!=null&&!this.rerolled?this.focusGun>>1:a.find(i=>isForge(this,i*2)||isForge(this,i*2+1));
- for(let k=0;k<2&&a.length;k++){let i=k===0&&ready!=null&&!this.rerolled?a.splice(a.indexOf(ready),1)[0]:draw(a);list.push(['half',i,addons[i*2][1],addons[i*2][0]+' 或 '+addons[i*2+1][0],lv===4&&i===(this.focusGun??-2)>>1?'指定图纸':i===ready?'已有合成芯片':'武装前件'])}
+ const mate=this.arm.length===1&&!this.rerolled?partnerOf(this.arm[0]):-1;
+ for(let k=0;k<2&&a.length;k++){
+   const next=k===0&&!this.rerolled?ready:k===1?mate:-1;
+   const i=a.includes(next)?a.splice(a.indexOf(next),1)[0]:draw(a);
+   const tag=i===mate?'联装图纸':lv===4&&i===(this.focusGun??-2)>>1?'指定图纸':i===ready?'已有合成芯片':'武装前件';
+   list.push(['half',i,addons[i*2][1],addons[i*2][0]+' 或 '+addons[i*2+1][0],tag])
+ }
  }
  let pool=[['火力校准','全武器伤害 +10%'],['极速装填','主武器射速 +10%'],['装甲扩容','装甲上限 +10，补充 10 点'],['灵巧步态','移动速度 +6%'],['高效储能','过载充能速度 +10%'],['紧急焊补','立即回复 35 点装甲']].map((a,i)=>['boost',i,...a,'强化']).filter(v=>v[1]!==5||this.hp<this.maxhp);
  if(list.length===0){
@@ -668,12 +675,28 @@ class Run {
  while(list.length<3)list.push(draw(pool));
  return list
  }
+ get pendingDraft(){
+   if(this.level<15&&this.xp>=this.req)return true;
+   if(this.level===15&&this.patches<3&&this.xp>=this.req)return 'refit';
+   return false
+ }
+ draftStep(){
+   if(this.choice||this.result||this.active||this.dash||this.trip.job?.ride||this.frame<(this.draftAfter||0))return;
+   if(this.vaultReady&&this.trip.keys===2&&this.trip.chip===-1){this.choice='vault';return}
+   const ready=this.pendingDraft;
+   if(this.loot.length&&(!ready||!this.lastScrap))this.choice='salvage';
+   else if(ready)this.choice=ready
+ }
  choose(i){
+ if(!this.choice||!Number.isInteger(i))return;
  let card=this.cards()[i],before=this.arm.filter(i=>isForge(this,i));
- if(card&&this.tape&&!this.tape.base)this.tape.picks.push([this.choice,card[0],card[1]]);
+ if(!card)return;
+ this.draftAfter=this.frame+240;
+ this.lastScrap=this.choice==='salvage';
+ if(this.tape&&!this.tape.base)this.tape.picks.push([this.choice,card[0],card[1]]);
  if(this.choice==='refit'&&card){
    const id=card[1];
-   if(!this.patches){this.half=-1;this.arm.push(id);this.integrated=id;forgeCheck(this,before)}
+   if(!this.patches){this.half=-1;this.arm.push(id);this.integrated=id;mountJoint(this);forgeCheck(this,before)}
    if(this.patches===1){this.payload=id;this.repairGoal=this.xp+30}
    if(this.patches===2){this.ultimate=id;this.superNext=this.frame}
    this.patches++;this.choice=false;this.heal(6);this.say('改装完成 · '+card[2]);return
@@ -681,7 +704,7 @@ class Run {
  if(this.choice==='salvage'){if(card){salvageMount(this,card);forgeCheck(this,before)}return}
  if(card&&this.choice==='vault'&&this.trip.chip===-1&&this.trip.keys===2){
    const p=this.trip.sites.find(v=>v.k==='vault');
-   this.trip.chip=i;
+   this.vaultReady=false;this.trip.chip=i;
    if(i===3)this.trip.power={count:0,over:this.overCount,base:this.kills,cool:0,travel:0,flare:-2};
    this.trip.cool=i===2?12:0;if(i===2)this.heal(18);
    p.done=true;if(this.trip.job?.cargo){this.rerolls++;this.trip.job.cargo=false;}this.trip.pin=-1;this.choice=false;
@@ -696,7 +719,7 @@ class Run {
  if(k==='core'){this.calibration=n;if(n===0)this.speed*=1.05;if(n===1){this.maxhp+=8;this.hp+=8}if(n===2)this.rate+=.065}
  if(k==='evo'){this.route=n;this.energy=min(100,50+(this.reserve||0));this.reserve=0;this.fx('ring',this.x,this.y,this.color,170,.68);this.heat=.64}
  if(k==='half'){this.half=n;this.aux=0}
- if(k==='add'){this.arm.push(n);this.half=-1}
+ if(k==='add'){this.arm.push(n);this.half=-1;mountJoint(this)}
  if(k==='circuit')installCircuit(this,n);
  if(k==='boost'){if(n!==5){this.perks??=[0,0,0,0,0];this.perks[n]++}
  if(n===0)this.damage+=.1;if(n===1)this.rate+=.1;if(n===2){this.maxhp+=10;this.hp+=10}
@@ -784,6 +807,7 @@ class Run {
      if(!e.boss)e.stun=max(e.stun,.56)
    }
    if(--d.left<=0){
+     if(this.joint)this.joint.land=this.frame;
      if(this.chips.includes(1))this.area(this,this.tuned.includes(1)?108:72,25*this.atk);
      if(this.chips.includes(5)){
        const count=this.tuned.includes(5)?8:4;
@@ -822,6 +846,17 @@ class Run {
        this.mobs[this.mobs.length-1].wait=.85
      }
      this.convoys=(this.convoys||0)+1;
+     if(!this.endless&&!this.practice&&!this.summonAt&&this.t>84&&!this.warnings.length&&this.d!==11&&this.d!==9){
+       // The battery fires along the street. Its shot is committed even if
+       // the carrier is destroyed by ordinary fire. A ram reverses the shot.
+       const bearing=this.moving?this.dir:a,dx=cos(bearing),dy=sin(bearing);
+       const radius=this.depth<3?42:48;
+       const u={x:this.x-196*dx,y:this.y-196*dy},v={x:this.x+252*dx,y:this.y+252*dy};
+       this.warn('ray',u,v,radius,1.78,this.depth<3?13:16,0,'车队轨道炮');
+       const w=this.warnings[this.warnings.length-1];
+       w.carrier=e.id;e.battery=true;
+       this.say('车队轨道炮 · 横移或冲撞金芯',1.9)
+     }
      if(this.convoys===1)this.say('撞碎金色爆芯 · 连锁放电并重置冲刺',3.1);
      return true
    }
@@ -836,13 +871,24 @@ class Run {
        const chief=this.boss;chief.weak=max(chief.weak,2.4);chief.stun=1;chief.lunge=null;
        this.hit(chief,Math.round(chief.maxhp*.055))
      }
+     if(e.battery){
+       const index=this.warnings.findIndex(w=>w.carrier===e.id);
+       if(index>=0){
+         const w=this.warnings.splice(index,1)[0];
+         this.reflections=(this.reflections||0)+1;this.reflectAt=this.frame;
+         const end={x:w.ex,y:w.ey};
+         this.fx('reversal',w.x,w.y,'#60ffda',w.r,.42,{ex:end.x,ey:end.y,heavy:true});
+         for(const target of this.mobs)if(target.hp>0&&lineDist(target,w,end)<target.r+w.r)this.hit(target,46*this.atk,false,this.dir,'beam')
+       }
+     }
+     this.jamUntil=this.frame+780;if(this.joint){this.joint.cool=0;this.joint.prime=true}
      this.dashReady=this.frame;this.rams=(this.rams||0)+1;this.radar=1.1;
      if(this.grafts.length===2)graftImpact(this,{x:e.x,y:e.y,a:this.dir,ram:true},e)
    }
    this.arc={x:e.x,y:e.y,left:boost?9:4,seen:[],next:this.frame,boost};
    this.coreFrame=this.frame;
    this.fx('ring',e.x,e.y,'#ffd264',boost?130:74,.38);
-   this.say(boost?this.grafts.length===2?'爆芯强制联动 · '+graftName(this.grafts):'爆芯撞破 · 冲刺重置　能量 +24':'爆芯放电 · 能量 +9',1.4)
+   this.say(this.reflectAt===this.frame?'反夺轨道炮 · 车队火线反转':boost?this.grafts.length===2?'爆芯强制联动 · '+graftName(this.grafts):'爆芯撞破 · 重置冲刺 · 干扰追击 13 秒':'爆芯放电 · 能量 +9',1.4)
  }
  arcStep(){
    const arc=this.arc;if(!arc||this.frame<arc.next)return;
@@ -937,12 +983,21 @@ class Run {
    const placed=this.convoy(cap);
    this.nextConvoy=this.time+(placed?(this.endless?18:28-min(9,w*2)):2)
  }
- if(this.t>42&&this.frame%(this.depth<3?405:480)===0&&!this.endless&&this.warnings.length<2&&
+ if(this.t>42&&this.frame%(this.depth<3?435:468)===0&&!this.endless&&this.warnings.length<2&&
     !this.mobs.some(v=>v.donor!=null&&v.hp>0&&dist(v,this)<200)&&
-    (this.depth<3||!this.warnings.length&&(!this.moving||this.frame%960!==0||!this.uplink?.done))){
+    (!this.warnings.length||!this.moving)){
    const p={x:this.x,y:this.y};
-   this.warn('spot',p,p,66,1.53,this.depth>=3&&this.moving?7:10,0,'封街空袭');
-   if(this.t>92&&this.moving&&this.depth<3){
+   const late=this.depth>=3,early=this.d===1||this.d===3;
+   const scrambled=this.frame<(this.jamUntil||0);
+   const hard=this.depth>=3&&this.d!==11;
+   const lead=hard&&!scrambled&&!(this.d===9&&this.frame%936===0)&&this.moving&&this.t>88&&!(this.uplink?.done&&this.frame%936===0);
+   if(lead){
+     const turn=(this.frame/468|0)%2?.34:-.34,a=this.dir+turn;
+     const u={x:p.x+cos(a)*94,y:p.y+sin(a)*94};
+     this.warn('spot',u,u,58,1.72,11,0,'封街空袭')
+   }
+   this.warn('spot',p,p,early?62:lead?58:66,early?1.6:1.53,this.moving?(early?9:this.d===11?7:10):10,0,'封街空袭');
+   if(this.t>100&&this.moving&&!late&&!scrambled&&(!early||this.frame%870===0)){
      const a=this.dir+(this.d%2?.25:-.25),u={x:this.x+cos(a)*121,y:this.y+sin(a)*121};
      this.warn('spot',u,u,50,1.56,10,.16,'封街空袭')
    }
@@ -1378,8 +1433,6 @@ class Run {
  if(d<19){this.xp+=g.v;g.taken=true}
  }
  this.gems=this.gems.filter(g=>!g.taken);
- if(this.level<15&&this.xp>=this.req)this.choice=true;
- if(!this.choice&&this.level>=15&&this.patches<3&&this.xp>=this.req)this.choice='refit';
  if(this.level<3&&this.t>=16&&this.frame%240===0)this.radar=1.5;
  if(this.t>46&&this.frame%1500===0)this.radar=2;
  if(!this.found&&dist(this,this.cache)<44){this.found=true;this.heal(18);this.energy=min(100,this.energy+15);this.radar=2;this.say('隐藏补给 · 装甲与能量恢复')}
@@ -1425,6 +1478,7 @@ class Run {
  if(this.frame===1)this.spawn(0,false,false,true);
  if(!this.practice)useTerrain(this,dt);
  motionStep(this,input,priorX,priorY);frontStep(this);
+ if(this.joint)jointStep(this,priorX,priorY);
  if(this.stance===2&&this.frame%133===0)pullCluster(this,this,135,32,-9);
  relayStep(this);armStep(this);this.arcStep();this.tickMobs(dt);
  const e=this.nearest(this,267,true);
@@ -1455,7 +1509,7 @@ class Run {
  this.mobs=this.mobs.filter(e=>e.hp>0);
  if(this.bossDown&&!this.endless)this.result='win';
  else if(this.hp<=0)this.result=this.endless?'survived':'dead'
- else if(this.loot.length&&!this.choice)this.choice='salvage'
+ else this.draftStep()
  if(this.reprise&&this.choice&&!this.result&&this.frame-this.reprise.from<900){
    const q=this.reprise.picks,j=q.findIndex(p=>p[0]===this.choice);
    const pick=j>=0?q.splice(j,1)[0]:null;
@@ -1980,6 +2034,9 @@ function runDevices(g){
      if(o&&v&&dist(v,p)<167&&g.clear(v,p))knock(g,v,angle(v,p),min(14,Math.floor(dist(p,v)/5)));
      g.area(p,72,32*g.atk);break
    }
+   case 'boil':
+     g.zone(p,70,1.1,8*g.atk,'#ff954b');
+     g.fx('ring',p.x,p.y,'#ffaf66',68,.33);break;
    case 'drop':g.area(p,89,52*g.atk);break
    }
    if(keep&&g.devices.length<52)g.devices.push(p)
@@ -2077,4 +2134,65 @@ function impact(g,e,n,a,k){
  const digits=(heavy||e.elite)&&f>=(g.floatAt??-12)+9;
  if(digits)g.floatAt=f;
  g.fx('impact',e.x,e.y,ink,heavy?33:18,digits?.44:dead?.29:.17,{a,k,heavy,dead,damage:digits?Math.round(n):0,unit:e.boss?-1:e.type})
+}
+
+
+// No timers outside the simulation. A checkpoint includes the landing, anchors and charge.
+function mountJoint(g){
+ if(g.joint||g.arm.length<2||!tandemInfo(g))return;
+ g.joint={id:planIndex[g.arm[0]>>1],x:g.x,y:g.y,charge:0,hold:0,last:g.kills,cool:0,prime:true,land:-1};
+ g.comboCount=0
+}
+function jointStep(g,px,py){
+ const s=g.joint,f=g.frame,i=s.id;
+ s.charge=min(220,s.charge+len(px-g.x,py-g.y));
+ s.hold=g.moving?0:s.hold+1;
+ if(g.dashStart===f){s.x=px;s.y=py}
+ if(f<s.cool||g.dash||g.active&&!weaponOnline(g)||g.shots.length>100||g.devices?.length>44)return;
+ const cast=s.prime||(i===0||i===3?s.charge>=180:i===1||i===4?s.charge>=64&&s.hold>=18:i===7?g.kills-s.last>=8:f-s.land<=85&&s.land>=0);
+ if(!cast)return;
+ const e=g.nearest(g,i===2?172:267,true);
+ if(!e)return;
+ const plan=tandemPlans[i],a=angle(g,e),old=dist(g,s)<280&&g.clear(g,s)?{x:s.x,y:s.y}:{x:g.x,y:g.y};
+ const shoot=(j,b,k,n,v=384,p=0)=>g.fire(g,b,n,k,v,p,false,'aux'+j);
+ const hit=(j,p,n)=>g.beam(g,p,n*g.atk,8,'aux'+j);
+ switch(i){
+ case 0:
+   e.hive=2;e.hiveUntil=f+120;
+   for(let j=0;j<6;j++)shoot(j%2,a+(j-2.5)*.29,'seek',12);
+   postShot(g,'echo',e,32,a,false,{target:e.id});break;
+ case 1:
+   hit(0,e,14);hit(1,old,9);
+   postShot(g,'fence',e,1,a,true,{prev:old});break;
+ case 2:
+   pullCluster(g,g,175,9,17);
+   for(const dir of [-1,1])postShot(g,'saw',g,1,a,true,{dir});break;
+ case 3:
+   for(let j=0;j<3;j++){
+     const p={x:old.x+(g.x-old.x)*j/2,y:old.y+(g.y-old.y)*j/2};
+     postShot(g,'pulse',p,1+j*8,a,false,{radius:48+j*19});
+     postShot(g,'mine',p,8+j*8,a,true)
+   }break;
+ case 4:
+   hit(g.arm[0]>>1===4?0:1,e,8);rime(g,e,85);
+   postShot(g,'boil',e,22,a);
+   g.fx('ring',e.x,e.y,'#76e6ff',82,.35);break;
+ case 5:
+   postShot(g,'turret',old,1,a,true);
+   for(let j=-2;j<=2;j++)shoot(j&1,a+j*.21,'return',16,415,3);
+   g.fx('ring',old.x,old.y,plan[5],48,.45);break;
+ case 6:
+   for(const j of [0,1]){
+     shoot(j,a+(j?1:-1)*.07,'hammer',29,496,1).nail=2;
+     Object.assign(shoot(j,a+(j?1:-1)*.52,'spool',15,410,8),{hops:0,rehit:{}})
+   }break;
+ case 7:
+   postShot(g,'saw',g,1,a,true,{dir:1});
+   for(let j=0;j<10;j++)shoot(j%2,a+j*TAU/10,'fire',15,355,1);
+   g.zone(g,71,1.2,9*g.atk,'#ff7733');break
+ }
+ if(!s.prime)g.manualCombos=(g.manualCombos||0)+1;
+ s.prime=false;s.x=g.x;s.y=g.y;s.hold=0;s.charge=0;s.last=g.kills;s.land=-1;
+ s.cool=f+(g.active?148:274);g.comboCount++;g.comboAt=f;
+ g.fx('ring',g.x,g.y,plan[5],72,.3)
 }

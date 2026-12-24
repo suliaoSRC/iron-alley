@@ -221,6 +221,7 @@ function craftPreview(g,k,id){
 function kitList(g){
  const rows=[],add=(type,id,name,desc)=>rows.push([type,id,name,desc]);
  add('core',g.calibration??0,rigs[g.m][0]+' · '+rigs[g.m][1],rigs[g.m][6]+(g.calibration==null?'':' · '+['轻量','重甲','快装'][g.calibration]));
+ if(tandemTip(g))add('add',g.arm[0],'联装 · '+(tandemInfo(g)?.[2]||'搭档图纸'),tandemTip(g));
  if(g.proto!=null){const r=prototypes[g.proto];add('proto',g.proto,r[0]+(g.recast?' · 改铸':''),r[1]+'。'+(g.recast?'已改铸':'冲撞金色工场改铸')+' · '+r[2])}
  if(g.runes?.length)add('link',g.runes[0],linkInfo(g)[0],linkInfo(g)[1]+'。已发动 '+(g.linkProcs||0)+' 次');
  if(g.route>=0)add('evo',g.route,routes[g.route][0],routes[g.route][2]+'。'+routes[g.route][3]);
@@ -455,4 +456,60 @@ const cityMemories=[
 function memoryLabel(d){
  const n=profile.ruinBook?.[d]||0;
  return lostPlaces[d][0]+(n?' · 秘藏 '+(n-1)+'/3':' · 未收复')
+}
+
+
+// Each matched frame has two final weapons per side. The input drives the joint attack.
+const tandemPlans=[
+ [0,15,'蜂群接力','跑动追击','标记首敌，蜂弹追击，击破留炮台','#ffd56b'],
+ [1,14,'交错电门','跑后急停','双肩放电，移动拉出三角电网','#74deff'],
+ [2,5,'磁暴绞盘','冲刺收刀','拉拢敌群，双锯贴身对旋','#db9bff'],
+ [3,13,'断层雷道','跑动布雷','震波从脚印追至脚下，沿途埋雷','#ffbe69'],
+ [4,6,'冰汽爆破','跑后急停','定点封冻，延迟点火引爆冰壳','#8befff'],
+ [7,9,'镜巷夹击','冲刺换位','原地留下残影，前后夹射','#96ddff'],
+ [8,10,'碎城弹仓','冲刺破墙','双重撞钉，撞墙溅射回旋锯盘','#ff985f'],
+ [11,12,'熔炉星环','击破蓄能','熔渣化锯绕身，向外迸射火星','#ffba68']
+];
+const planIndex=familyTips.map((_,i)=>tandemPlans.findIndex(p=>p[0]===i||p[1]===i));
+function partnerOf(id){
+ const family=id>>1,p=tandemPlans[planIndex[family]];
+ return p[0]===family?p[1]:p[0]
+}
+function tandemPreview(g,k,id){
+ if(g.arm.length!==1||k!=='add'&&k!=='half')return;
+ if(partnerOf(g.arm[0])===(k==='half'?id:id>>1))return tandemPlans[planIndex[g.arm[0]>>1]]
+}
+function tandemInfo(g){
+ if(g.joint)return tandemPlans[g.joint.id];
+ if(g.arm.length>=2&&partnerOf(g.arm[0])===(g.arm[1]>>1))return tandemPlans[planIndex[g.arm[0]>>1]]
+}
+function tandemHint(g){
+ const p=tandemInfo(g);
+ if(!p)return '';
+ return p[2]+' · '+p[3]+'　'+(g.comboCount||0)+' 次'
+}
+function tandemTip(g){
+ const p=tandemInfo(g);
+ if(p)return tandemHint(g)+'。'+p[4];
+ if(g.arm.length!==1||g.half>=0||g.level>=15)return '';
+ const a=g.arm[0],t=tandemPlans[planIndex[a>>1]];
+ return '第二门选 '+addons[partnerOf(a)*2][1]+' → '+t[2]+' · '+t[3]
+}
+
+
+function planGoal(r,records){
+ const start=r.arm.length?planIndex[r.arm[0]>>1]:(r.d+r.m)%tandemPlans.length;
+ for(let offset=0;offset<tandemPlans.length;offset++){
+   const id=(start+offset)%tandemPlans.length;
+   if((records?.[id]||0)<3)return id
+ }
+ return (start+1)%tandemPlans.length
+}
+function planRoute(id){
+ const [a,b]=tandemPlans[id];
+ return addons[2*a][1]+' ＋ '+addons[2*b][1]
+}
+function planRecord(book,id){
+ const n=book?.[id]||0;
+ return n>=3?'已掌握 · 最高 '+n+' 次':'主动触发 '+n+'/3'
 }

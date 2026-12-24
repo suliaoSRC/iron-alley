@@ -858,7 +858,7 @@ function planRuins(g,points){
      site.nodes.push({x:q.x,y:q.y});if(site.nodes.length===3)break
    }
    if(site.nodes.length<3&&[2,4].includes(mode))site.mode=j===0?0:5;
-   if(site.mode===3)site.track=[{...p},...reverse.slice(0,5)];
+   if(site.mode===3)site.track=[{...p},...reverse.slice(0,5).map(({x,y})=>({x,y}))];
    for(let n=0;n<3;n++){
      const bead=site.route[Math.floor((site.route.length-1)*n/2)];
      if(bead)bead.beacon=true
@@ -896,6 +896,7 @@ function ruinTrack(g,p){
  return {x:a.x+(u-i)*(b.x-a.x),y:a.y+(u-i)*(b.y-a.y)}
 }
 function ruinFinish(g,p){
+ g.jamUntil=g.frame+780;
  const t=g.trip,slot=p.slot;
  p.done=true;p.progress=1;delete p.live;
  if(t.pin===ruinIndex(g,p))t.pin=-1;

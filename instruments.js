@@ -159,8 +159,9 @@ function instruments(c,g,W,H,top){
  meter(c,43,top+39,238,10,g.hp/g.maxhp,hp,14);
  label(c,Math.ceil(g.hp)+' / '+g.maxhp,369,top+49,14,red?'#ff9974':'#d4fff1','right');
  const refitting=g.level===15&&g.patches<3;
- label(c,refitting?'改'+(g.patches+1):g.syncMode!=null?(g.syncMode?'伏击':'破阵'):'LV.'+g.level,18,top+64,11,'#8bd0ff','left');
- meter(c,61,top+58,307,5,refitting?clamp(1-(g.req-g.xp)/[80,190,216][g.patches],0,1):g.syncMode!=null?clamp(1-(g.syncGoal-g.xp)/18,0,1):g.level===15?1:(g.xp-thresholds[g.level-1])/(g.req-thresholds[g.level-1]),g.syncMode!=null&&g.xp>=g.syncGoal?'#ffdc61':'#58b4ff',0);
+ const queued=!g.choice&&(g.vaultReady||g.pendingDraft||g.loot.length);
+ label(c,queued?'待装':refitting?'改'+(g.patches+1):g.syncMode!=null?(g.syncMode?'伏击':'破阵'):'LV.'+g.level,18,top+64,11,queued?'#ffdd70':'#8bd0ff','left');
+ meter(c,61,top+58,307,5,refitting?clamp(1-(g.req-g.xp)/[80,190,216][g.patches],0,1):g.syncMode!=null?clamp(1-(g.syncGoal-g.xp)/18,0,1):g.level===15?1:(g.xp-thresholds[g.level-1])/(g.req-thresholds[g.level-1]),queued||g.syncMode!=null&&g.xp>=g.syncGoal?'#ffdc61':'#58b4ff',0);
  if(g.hurt>.3&&!g.trip.job?.ride){
    const a=.8*(g.hurt-.3);
    for(let j=0;j<3;j++){c.strokeStyle='rgba(255,68,27,'+a/(j+1)+')';c.lineWidth=9+j*9;c.strokeRect(0,0,W,H)}
@@ -197,12 +198,29 @@ function lowerDeck(c,g,W,H,stick,danger){
  const primed=!wait&&!g.dash&&input.released>0&&g.frame-input.released<=24&&input.released>(g.dashStart||0);
  for(let j=0;j<2;j++)for(let i=-4;i<=4;i++)rect(c,149+7*j-Math.abs(i),y+14+i,3,2,ink);
  label(c,wait?'冲刺 '+(wait/60).toFixed(1):g.dash?'突进中':primed?'再推冲刺':'冲刺就绪',166,y+22,12,ink,'left');
- const marks=g.trip.sites.filter(p=>p.done).length;
- const info=g.practice?'武装发动 '+g.trip.power.count+' 次':'探索 '+marks+' / '+g.trip.sites.length;
+ let marks=0,ruins=0;
+ for(const spot of g.trip.sites)if(spot.done)marks++;
+ if(g.trip.ruins)for(const spot of g.trip.ruins)if(spot.done)ruins++;
+ const found=g.trip.hunt?.found||0;
+ const info=g.practice?'武装发动 '+g.trip.power.count+' 次':found?'秘藏  '+found+'/3':ruins?'遗迹  '+ruins+'/3':'设施  '+marks+'/'+g.trip.sites.length;
  const extra=[...g.arm.map(i=>partName(g,i)),...(g.half>=0?[addons[g.half*2][1]+' · 待组装']:[])].join(' · ');
  const linked=g.grafts?.length>0,flash=linked&&g.frame-g.linkAt<28;
  const width=linked?270:extra?270:108;
  panelCut(c,195-width/2,y-23,width,22,'#071525de');
+ const joint=g.joint,plan=joint&&tandemPlans[joint.id];
+ if(plan&&g.frame-g.comboAt<76){
+   label(c,plan[2]+'  ×'+g.comboCount,74,y-7,13,plan[5],'left');
+   label(c,plan[3],316,y-7,12,'#fff9c8','right');
+   meter(c,73,y-4,243,2,1-(g.frame-g.comboAt)/76,plan[5],0);
+   return
+ }
+ if(plan&&joint.cool<=g.frame&&!flash&&(!linked||g.frame%240<146)){
+   const run=joint.id===0||joint.id===3,stop=joint.id===1||joint.id===4;
+   const u=run?joint.charge/180:stop?joint.charge/64:joint.id===7?(g.kills-joint.last)/8:1;
+   label(c,plan[2],74,y-7,12,plan[5],'left');
+   label(c,joint.prime?'接敌首发':stop&&u>=1?'松手急停':plan[3],316,y-7,12,u>=1?'#fff699':'#b7daf1','right');
+   meter(c,146,y-13,94,5,min(1,u),plan[5],6);return
+ }
  if(linked){
    for(let j=0;j<g.grafts.length;j++){
      const id=g.grafts[j],x=75+j*25;

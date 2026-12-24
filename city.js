@@ -337,6 +337,8 @@ function discover(g,dt){
       finish(t.keys===2?'密库已开启 · 前往领取专属芯片':'信标 1/2 · 已标出另一座信标与密库');
       if(t.pin===-1)t.pin=t.sites.findIndex(v=>!v.done&&v.k===(t.keys===2?'vault':'radio'))
    }
-   if(k==='vault'&&t.keys===2&&t.chip<0&&!g.choice){g.choice='vault';return}
+   if(k==='vault'&&t.keys===2&&t.chip<0&&!g.choice){
+     g.vaultReady=true;g.draftStep();return
+   }
  }
 }

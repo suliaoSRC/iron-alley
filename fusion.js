@@ -399,9 +399,12 @@ const avatar=(()=>{
      if(q===7&&a.gun){a['route1']=a.gun;a['route-1']=a.gun}
    }
  }
+ const armorLighting={hi:[1.18,1.16,1.12],lit:[1,.99,1],mid:[.82,.84,.91],sh:[.58,.61,.72],outline:[8,14,26]};
+ const tight={x:N,y:N,r:0,b:0};
  function paintBody(shadows=!settings.low){
    st.beginFrame();
-   Object.assign(st.env,{hi:[1.18,1.16,1.12],lit:[1,.99,1],mid:[.82,.84,.91],sh:[.58,.61,.72],outline:[8,14,26]});
+   Object.assign(st.env,armorLighting);
+   tight.x=tight.y=N;tight.r=tight.b=0;st.tight=tight;
    st.al.fill(0);st.idb.fill(0);st.em.fill(0);
    const yaw=st.cam.yaw;
    st.env.shDx=.15*cos(yaw)-.12*sin(yaw);
