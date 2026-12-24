@@ -142,6 +142,17 @@ function steering(c,g,W,H,stick,danger){
  for(let k=-1;k<=1;k++)rect(c,-8,k*5-2,16,3,k===0?'#89ecfc':'#4a7088');
  c.restore()
 }
+// Keep the action cue aligned with jointStep. Reading a target here never reserves it.
+function jointWait(g){
+ if(g.trip.job?.ride)return '下车后发动';
+ if(g.dash)return '冲刺中';
+ if(g.active&&!weaponOnline(g))return '变形中';
+ if(g.shots.length>100||g.devices?.length>44)return '弹幕冷却';
+ const id=g.joint.id;
+ if(actionType(id)===2&&g.dashWait)return '冲刺冷却';
+ if(actionType(id)===1&&!g.nearest(g,267,true))return '靠近敌群';
+ return ''
+}
 function instruments(c,g,W,H,top){
  const red=g.hp/g.maxhp<=.28;
  c.imageSmoothingEnabled=false;
@@ -222,7 +233,9 @@ function lowerDeck(c,g,W,H,stick,danger){
    const run=joint.id===0||joint.id===3,stop=joint.id===1||joint.id===4;
    const u=run?joint.charge/180:stop?joint.charge/64:joint.id===7?(g.kills-joint.last)/8:1;
    label(c,plan[2],74,y-7,12,plan[5],'left');
-   label(c,joint.prime?'接敌首发':stop&&u>=1?'松手 0.3 秒':actionType(joint.id)===2?(g.dashWait?'冲刺冷却':'松手再推'):plan[3],316,y-7,12,u>=1?'#fff699':'#b7daf1','right');
+   const wait=!joint.prime&&riskPlan(joint.id)&&u>=1?jointWait(g):'';
+   const hint=joint.prime?'接敌首发':wait||(stop&&u>=1?(joint.hold?'保持停顿':'松手 0.3 秒'):actionType(joint.id)===2?'松手再推':plan[3]);
+   label(c,hint,316,y-7,12,u>=1&&!wait?'#fff699':'#b7daf1','right');
    meter(c,146,y-13,94,5,min(1,u),plan[5],6);return
  }
  if(linked){
