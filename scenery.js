@@ -1015,3 +1015,63 @@ function prototypeField(c,g,raise){
  })
 }
 function miniatureEcho(){return cachedArt('afterimage',()=>miniature(prototypeModel(7),.32,32))}
+
+
+// Six distinct silhouettes, built and lit by the same voxel pipeline as the convoy.
+function squadHull(k){
+ const v=new SS.Vol(36,36,32),m=0x152037,b=0x435277,
+   a=[0,0xb64336,0x3c9181,0x446fbe,0xa34677,0x639438,0xcb6925][k],
+   h=[0,0xff8854,0x8affce,0x84bcff,0xff7bb3,0xc5ee69,0xffc96d][k],gl=lamp(h);
+ const box=(x,y,z,w,l,t,c)=>v.box(x,y,z,x+w-1,y+l-1,z+t-1,c);
+ box(10,10,7,16,17,9,m);box(11,9,12,14,17,6,a);
+ box(12,7,11,12,3,5,m);box(14,6,12,8,2,2,gl);
+ for(const x of [6,24]){
+   if(k!==6){
+     box(x,8,2,6,20,7,m);
+     for(let y=9;y<=25;y+=5)box(x,y,5,6,3,5,b)
+   }
+   box(x,12,10,6,10,5,a);box(x+1,12,15,4,8,1,h)
+ }
+ if(k===1){
+   box(14,1,17,8,26,6,m);box(16,2,20,4,21,4,metal);
+   box(13,1,16,10,5,8,b);box(15,0,18,6,1,3,gl);
+   box(20,18,22,4,8,5,a);box(21,17,23,3,1,3,gl)
+ }else if(k===2){
+   for(let s of [-1,1]){
+     const x=s===1?27:4;
+     box(x,9,8,5,15,11,b);box(x,6,16,5,11,6,a);
+     for(let j=0;j<4;j++)box(x+j*s,3+j,18+j*2,4,6,4,h)
+   }
+   box(15,12,18,6,13,6,m);box(16,12,24,4,9,1,gl)
+ }else if(k===3){
+   for(let x of [2,22]){
+     box(x,6,3,12,14,20,b);box(x+1,5,5,10,13,19,a);
+     box(x+2,4,7,8,1,13,metal);box(x+4,4,8,4,1,10,gl);
+     box(x+1,8,24,10,7,2,h)
+   }
+   box(15,19,16,6,8,11,m);box(16,20,27,4,6,3,gl)
+ }else if(k===4){
+   for(let s of [-1,1])for(let y of [4,15,26]){
+     const x=s===1?29:2;
+     box(x,y,1,5,5,10,m);box(s===1?24:3,y,9,9,5,4,a);box(x,y,13,5,5,2,h)
+   }
+   v.cyl(18,20,16,22,9,9,m).cyl(18,20,23,25,7,7,a).cyl(18,20,26,27,4,4,gl)
+ }else if(k===5){
+   box(6,14,10,24,16,14,m);box(7,16,21,22,15,4,b);
+   for(let x of [8,19])for(let y of [16,24]){
+     box(x,y,23,9,7,5,a);box(x+1,y+1,28,7,5,1,m);box(x+3,y+2,29,3,3,1,gl)
+   }
+ }else{
+   for(let s of [-1,1])for(let j=0;j<4;j++){
+     let x=s===1?22+j*3:9-j*3;
+     box(x,8+3*j,8+j,5,13,5,m);box(x,9+3*j,13+j,5,10,3,a);box(x,9+3*j,16+j,4,3,1,h)
+   }
+   box(14,2,9,8,24,7,m);box(16,1,12,4,22,6,h);box(15,26,9,6,6,5,gl)
+ }
+ return v
+}
+function squadSprite(e){
+ const k=e.role,d=Math.round(e.a*8/TAU)&7;
+ return cachedArt('sq'+k+'-'+d,()=>miniature(cachedArt('sq'+k,()=>squadHull(k)),Math.PI/2-d*TAU/8,36))
+}
+

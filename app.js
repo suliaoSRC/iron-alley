@@ -301,6 +301,13 @@ function play(){
  if(!gameRAF)gameRAF=requestAnimationFrame(loop);
  if(game.choice)pick()
 }
+function hostileBook(){
+ const d=game.d,rows=squads.slice(1).map((s,i)=>{
+   const k=i+1,src=squadSprite({role:k,a:2}).toDataURL();
+   return '<div class="panel pairPlan"><img alt="" src="'+src+'"><div><b>'+s+'</b><p>'+enemyBrief[k]+'</p><small>'+tells[k]+'</small></div></div>'
+ }).join('');
+ sheet('敌情手册','<div class="stack"><div class="banner"><small class="gold">'+districts[d][0]+'　/　首领</small><h2>'+districts[d][1]+'</h2><p>'+districts[d][8]+'</p><p class="mint">'+orders[d].join(' · ')+'</p><p>血量降至 68% 和 32% 后招式升级。黄条倒数时冲撞本体，或撞碎护卫金芯，打断蓄力并暴露弱点。</p></div>'+rows+'</div>',btn('play','继续战斗','primary'),'backIntel')
+}
 function pause(){
  if(!game||mode!=='play')return;
  if(game.reprise){
@@ -312,7 +319,7 @@ function pause(){
  ${game.grafts.length===2?'<p>'+drives[driveKind(game.grafts)][1]+'</p>':''}
  <p class="mint">${frontScore(game)}　${signalSite(game)?'金圈累计停留 2.4 秒可获空袭':game.siege?.pad?'黄圈停半秒再撤离 · 每炮削弱首领 8%':''}</p>
  ${game.chips.length?'<p class="mint">'+game.chips.map(i=>chipLabel(game,i)).join(' · ')+'</p>':''}
- ${(game.practice?'':btn('atlas','街区图　·　追踪探索目标'))+btn('play','继续战斗','primary')+btn('kit','武器与道具　/　合成配方')+btn('audio','声音 · '+(settings.sound?'开':'关'))+btn('leave',game.practice?'返回街区勘察':game.trial?'结束试驾，返回勘察':game.challenge?'放弃本次挑战':'保存断点并返回')+(game.practice?'':btn('quit',game.endless?'结束无尽并结算':'放弃本局'))}`)
+ ${(game.practice?'':btn('atlas','街区图　·　追踪探索目标'))+btn('play','继续战斗','primary')+btn('kit','武器与道具　/　合成配方')+btn('intel','敌情手册 · 特战队与首领')+btn('audio','声音 · '+(settings.sound?'开':'关'))+btn('leave',game.practice?'返回街区勘察':game.trial?'结束试驾，返回勘察':game.challenge?'放弃本次挑战':'保存断点并返回')+(game.practice?'':btn('quit',game.endless?'结束无尽并结算':'放弃本局'))}`)
 }
 function addOnce(list,x){if(!list.includes(x))list.push(x)}
 // One glance identifies both the firing pattern and the job of a build.
@@ -624,6 +631,8 @@ async function copyInvite(){
 function handle(act){
  let [k,p]=act.split(':'),n=Number(p||0);wake();tone(470,230,.064,.022,'triangle');
  switch(k){
+ case 'intel':hostileBook();break;
+ case 'backIntel':mode='play';pause();break;
  case 'home':home();break;
  case 'sound':settings.sound=!settings.sound;save();if(settings.sound)wake();home();break;
  case 'options':options();break;

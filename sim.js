@@ -795,10 +795,11 @@ class Run {
  if(this.free(p.x,p.y,boss?32:15)&&(!boss||this.clear(this,p)))break;
  if(k===44)return false
  }
- let hp=boss?5800+280*this.depth:[22,63,34,48,52,30,28,38,45,90][type]*(1+.07*this.depth)*(elite?4:1)*(this.endless?1.25**min(20,this.round):1);
+ let hp=boss?7700+410*this.depth:[22,63,34,48,52,30,28,38,45,90][type]*(1+.07*this.depth)*(elite?4:1)*(this.endless?1.25**min(20,this.round):1);
  if(!this.endless&&!this.practice&&!elite&&!boss)hp*=1+min(.56,this.t*.002);
  let e={...p,id:++this.counter,hp,maxhp:hp,boss,elite,type,r:boss?30:elite?18:11,s:boss?39:[39,27,50,45,34,47,41,32,37,26][type]*(1+this.depth*.025),a:a+Math.PI,cd:1.6+this.roll()*1.8,flash:0,wait:init?0:boss?1.25:.6,slow:0,stage:0,weak:0,stun:0};
  if(!this.endless&&!this.practice&&!boss)e.s*=1.08+min(.27,this.t*.001);
+ if(boss){e.cd=.58;e.band=0;e.s=48+this.depth}
  this.mobs.push(e);return true
  }
  // A short release and a second, firm stroke trigger one committed dash.
@@ -834,6 +835,11 @@ class Run {
      d.seen.push(e.id);
      if(e.donor!=null&&this.warnings.some(w=>w.hunter===e.id)){
        this.warnings=this.warnings.filter(w=>w.hunter!==e.id);e.cd=4;this.energy=min(100,this.energy+12);this.say('截断火控 · 能量 +12')
+     }
+     if(e.boss)shatter(this,e);
+     if(e.role){
+       if(intercept(this,e.id)){e.jump=0;this.energy=min(100,this.energy+8);this.say('打断 · 能量 +8')}
+       if(e.role===3)for(const u of this.mobs)if(u.ward===e.id)u.wardEnd=0
      }
      if(e.core)e.rammed=true;
      if(e.raid)e.ramFrame=this.frame;
@@ -902,7 +908,7 @@ class Run {
    else this.energy=min(100,this.energy+n);
    if(boost){
      if(e.escort&&this.boss){
-       const chief=this.boss;chief.weak=max(chief.weak,2.4);chief.stun=1;chief.lunge=null;
+       const chief=this.boss;shatter(this,chief);chief.weak=max(chief.weak,2.4);chief.stun=1;chief.lunge=null;
        this.hit(chief,Math.round(chief.maxhp*.055))
      }
      if(e.battery){
@@ -1043,7 +1049,8 @@ class Run {
  let rate=[1.05,1.48,1.95,2.3,2.85,3.22,3.7,min(5,3+this.round*.3)][w];
  if(this.mobs.length<cap){
  let type=w===0||this.roll()<(w<2?.69:.55)?0:w===1?1:1+Math.floor(this.roll()*min(9,w+this.depth+1));
- this.spawn(type,false,false,this.t<12)
+ if(this.spawn(type,false,false,this.t<12)&&this.frame>=(this.deployAt||1440)&&
+    this.mobs.filter(u=>u.role&&u.hp>0).length<3)deployRole(this,this.mobs[this.mobs.length-1])
  }
  this.next=this.t+1/rate;
  }
@@ -1073,6 +1080,10 @@ class Run {
    n+=42;this.fx('ring',e.x,e.y,'#fff2af',28,.19)
  }
  if(e.type===1&&!e.boss&&Math.abs(diff(angle(e,this),e.a))<.65)n*=.85;
+ if(this.frame<e.wardEnd)n*=.52;
+ if(e.boss&&e.plate>0&&e.castEnd>this.frame){
+   const block=min(e.plate,n*.46);n-=block;e.plate-=block
+ }
  if(e.boss&&e.weak>0)n*=1.25;
  if(e.boss&&this.trip.hunt?.found===3)n*=1.18;
  if(this.payload===5&&proc){
@@ -1083,6 +1094,10 @@ class Run {
  if(this.runes?.length&&(proc||e.hp<=0))this.linkMeter=min(8,this.linkMeter+1);
  if(proc){this.hitCount++;if(this.mod)this.proc(e)}
  if(e.hp>0)return;
+ if(e.role){
+   intercept(this,e.id);
+   if(e.role===3)for(const u of this.mobs)if(u.ward===e.id)u.wardEnd=0
+ }
  if(e.legend)this.trip.ruins[2].claimed=true;
  if(e.guardSite!=null)e.claimed=true;
  this.killWindow=(this.killWindow||[]).filter(f=>this.frame-f<60);this.killWindow.push(this.frame);
@@ -1337,7 +1352,10 @@ class Run {
  const ray=(x,y,a,w=24,t=1.1,l=0)=>this.warn('ray',{x,y},{x:x+cos(a)*510,y:y+sin(a)*510},w,t,20,l,reason);
  const arc=(r,t,z)=>this.warn('ring',e,e,r,t,18,z,reason);
  const fan=(n,delta,z=0)=>{for(let i=0;i<n;i++)ray(e.x,e.y,a+(i-(n-1)/2)*delta,13,1.25,z)};
- e.weak=0;e.stun=1.38;e.cd=b?3.65:4.45;
+ e.weak=0;e.stun=1.38;e.cd=b?2.98:3.65;
+ const band=e.hp<=e.maxhp*.32?2:e.hp<=e.maxhp*.68?1:0;
+ if(band>(e.band||0)||j%2===1){e.band=band;signature(this,e,p,a);return}
+ e.band=band;
  if(d===0||d===5){this.planLunge(e,a);if(b||d===5)dot(p,70,1.12,.88)}
  if(d===1){for(let i=-2;i<=2;i++)if(i!==((j%2)?1:-1))ray(p.x+i*74,p.y-230,Math.PI/2,19,1.48);if(b)dot(p,46,1.16,1.18)}
  if(d===2){ray(p.x-260,p.y,0,31);if(b)dot(p,74,1.14,.9)}
@@ -1348,7 +1366,7 @@ class Run {
  if(d===8){for(let i=0;i<5;i++){let q={x:p.x+sin(i*1.92)*95,y:p.y+sin(i*2.61)*111};dot(q,36,1.4,i*.21)}}
  if(d===9){ray(e.x,e.y,a,18);for(let i of [-1,1])ray(e.x,e.y,a+i*.48,15,1,.65);if(b)dot(p,54,1.1,1.05)}
  if(d===10){arc(132,1.25,0);arc(69,1.24,.95);if(b)ray(p.x-260,p.y,0,16,1.1,1.6)}
- if(d===11){this.warn('out',e,e,154,2.45,19,0,reason);dot(e,100,1.6,2.42);if(e.hp/e.maxhp<.3)arc(151,1.4,3.12);e.cd=6.25;e.stun=4.35}
+ if(d===11){this.warn('out',e,e,154,2.45,19,0,reason);dot(e,100,1.6,2.42);if(e.hp/e.maxhp<.3)arc(151,1.4,3.12);e.cd=5.32;e.stun=4.35}
  }
  tickMobs(dt){
  let a=this.mobs,grid=new Map();
@@ -1365,7 +1383,11 @@ class Run {
    if(range<38||(arrived||(this.frame+e.id)%15===0)&&this.clear(e,this))e.way=null;
    else if(arrived)e.way=turnCorner(this,e)
  }
- const heading=e.way?angle(e,e.way):h;
+ let heading=e.way?angle(e,e.way):h;
+ if(e.role&&!e.way&&range<194&&this.clear(e,this)){
+   if(e.role===1||e.role===5)heading+=range<128?Math.PI:1.43*(e.id%2?1:-1);
+   if(e.role===4||e.role===6)heading+=(e.id%2?1:-1)*(range<92?2.05:1.16)
+ }
  this.move(e,cos(heading)*v,sin(heading)*v,e.r*.78);
  if(len(e.x-x,e.y-y)<v*.38){
    if(!e.boss&&e.guardSite==null&&!(e.pathDelay>0)){
@@ -1377,20 +1399,30 @@ class Run {
  if(e.pathDelay>0)e.pathDelay-=dt
  }
  if(e.boss){
+ if(e.castEnd&&this.frame>=e.castEnd){e.castEnd=0;e.plate=0;e.weak=.78}
+ if(!e.lunge&&!e.castEnd&&e.stun<=0&&e.hp/e.maxhp<=(e.band?e.band===1?.32:-1:.68))e.cd=min(e.cd,.18);
  if(e.lunge)this.advanceLunge(e,dt);
- else if(range>362||e.cd< -2&&!this.clear(e,this)){
+ else if(!e.castEnd&&(range>362||e.cd< -1.35&&!this.clear(e,this)||range>274&&e.cd< -1)){
  for(let k=0;k<16;k++){let x=this.x+cos(k*.4)*135,y=this.y+sin(k*.4)*135;if(this.free(x,y,32)&&this.clear(this,{x,y})){Object.assign(e,{x,y,wait:1,cd:1.5});break}}
- }else if(e.cd<=0&&range<274&&this.clear(e,this))this.chief(e);
+ }else if(e.cd<=0&&e.stun<=0&&!e.castEnd&&range<274&&this.clear(e,this)&&!this.warnings.some(w=>w.reason===districts[this.d][1]))this.chief(e);
  if(e.rush>0){e.rush-=dt;if(e.rush<=0){e.dash=.38;e.weak=2}}
  if(e.dash>0){e.dash-=dt;this.move(e,cos(e.face)*dt*438,sin(e.face)*dt*438,25)}
  if(!e.lunge&&this.d!==0&&this.d!==5&&e.stun<=0&&e.cd>1)e.weak=max(e.weak,.15);
  }else{
- if(range>560){e.hp=0;continue}
- if(e.donor!=null){if(e.cd<=0&&e.stun<=0&&range<200&&this.warnings.length<2&&this.clear(e,this))hunterAttack(this,e)}
- else if(e.cd<=0&&range<155&&e.type>1&&e.type!==6&&this.warnings.length<2&&this.clear(e,this)){
+ if(range>560){if(e.role)intercept(this,e.id);e.hp=0;continue}
+ if(e.role)squadAct(this,e,h,range);
+ else if(e.donor!=null){if(e.cd<=0&&e.stun<=0&&range<200&&this.warnings.length<2&&this.clear(e,this))hunterAttack(this,e)}
+ else if(e.cd<=0&&range<155&&e.stun<=0&&e.type>1&&e.type!==6&&this.warnings.length<2&&this.clear(e,this)){
  e.cd=3+this.roll()*2;
  const aim=liveMirror(this,e)||this;
- if(e.type===2||e.type===9)this.warn('spot',aim,aim,38,1.2,12);
+ if(e.type===2)this.warn('spot',aim,aim,38,1.2,12);
+ else if(e.type===9)this.warn('ring',e,e,clamp(range,63,130),1.39,9);
+ else if(e.type===4){
+   for(const s of [-1,1]){
+     const b=angle(e,aim)+s*.54;
+     this.warn('ray',e,{x:e.x+cos(b)*202,y:e.y+sin(b)*202},7,1.27,8)
+   }
+ }else if(e.type===7)this.warn('spot',e,e,63,1.14,9);
  else if(e.type===8){let q=a.find(u=>u.hp>0&&u.hp<u.maxhp&&!u.boss);if(q)q.hp=min(q.maxhp,q.hp+10)}
  else this.warn('ray',e,{x:aim.x+cos(angle(e,aim))*42,y:aim.y+sin(angle(e,aim))*42},9,1.15,10)
  }
@@ -1398,7 +1430,7 @@ class Run {
  for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){let items=grid.get(key+dx+dy*1000);if(items)for(let u of items){let d=dist(u,e)||.1;let s=min(.85,(e.r+u.r-d)*.4);if(s>0)this.move(e,s*(e.x-u.x)/d,s*(e.y-u.y)/d,8)}}
  if(!grid.has(key))grid.set(key,[]);grid.get(key).push(e)
  }
- if(!e.lunge&&dist(e,this)<e.r+11&&e.hp>0){
+ if(!e.jump&&!e.lunge&&dist(e,this)<e.r+11&&e.hp>0){
  if(this.active&&this.route===0&&!e.boss)this.hit(e,200);
  else{this.damageMe(e.boss?15:e.elite?10:5,e.boss?districts[this.d][1]:'近身碰撞');if(!e.boss)this.move(e,-cos(h)*13,-sin(h)*13,8)}
  }
@@ -2304,3 +2336,123 @@ function jointStep(g,px,py){
  s.cool=f+(g.active?148:274);g.comboCount++;g.comboAt=f;
  g.fx('ring',g.x,g.y,plan[5],72,.3)
 }
+
+
+// Street detachments use their own deterministic rotation. They replace a wave slot.
+const squads=['','穿街狙手','扑猎螳','棱盾卫','布雷蛛','巢母车','翼刃蜂'];
+const enemyBrief=['','在远处架炮，预判走位后锁线。','扑向前方落点，着陆后短暂停顿。','给附近友军减伤，冲撞或击破可解除。','沿你的行进方向依次投下两枚雷。','后撤并释放两台快速追兵。','侧绕开火，两条射线有时间差。'];
+const tells=['','绕墙截断狙击','横移让开扑落点','冲撞破除群盾','别沿原路折返','先拆巢母车','横穿双翼弹道'];
+function deployRole(g,e){
+ const i=g.deployed||0;
+ g.deployed=i+1;g.deployAt=g.frame+max(690,1080-g.depth*19-Math.floor(g.t));
+ const k=e.role=1+(i*5+g.d+(g.seed%6))%6;
+ e.type=0;e.r=k===5||k===3?15:12;
+ e.hp=e.maxhp=Math.round([0,87,106,158,91,136,81][k]*(1+.048*g.depth+min(.71,g.t/320))*(g.endless?1+.15*g.round:1));
+ e.cd=.45;e.s=[0,55,86,46,67,52,91][k];
+}
+function intercept(g,id){
+ let n=0;
+ for(const w of g.warnings)if(w.owner===id&&w.t>0){w.t=0;n++}
+ if(n)g.warnings=g.warnings.filter(w=>w.t>0);
+ return n
+}
+function squadAct(g,e,h,d){
+ const k=e.role,f=g.frame;
+ if(e.jump>0){
+   if(!g.warnings.some(w=>w.owner===e.id)){e.jump=0;return}
+   e.x+=(e.tx-e.x)/e.jump;e.y+=(e.ty-e.y)/e.jump;
+   if(--e.jump===0){e.way=null;e.stun=.74;g.fx('ring',e.x,e.y,'#ffad66',51,.25)}
+   return
+ }
+ if(e.stun>0||e.cd>0||g.warnings.length>=2||d>248||!g.clear(e,g))return;
+ e.cd=k===5?7:4.6;
+ const p=liveMirror(g,e)||g,move=p===g&&g.moving?g.dir:h,at=(o,a,r)=>({x:o.x+r*cos(a),y:o.y+r*sin(a)});
+ const first=g.warnings.length,spot=(q,r,t,z=0)=>g.warn('spot',q,q,r,t,9,z);
+ if(k===1){
+   const q=at(p,move,44);
+   g.warn('ray',e,at(e,angle(e,q),352),12,1.3,11);e.stun=1.38
+ }else if(k===2){
+   let q=at(p,move,36);
+   if(!g.free(q.x,q.y,13)||!g.clear(e,q))q={x:p.x,y:p.y};
+   if(!g.free(q.x,q.y,13)||!g.clear(e,q))return;
+   spot(q,47,1.12);e.tx=q.x;e.ty=q.y;e.jump=67;e.stun=1.18
+ }else if(k===3){
+   e.guardEnd=f+154;g.fx('ring',e.x,e.y,'#64deff',111,.3);
+   for(const u of g.mobs)if(!u.boss&&u.hp>0&&dist(u,e)<111&&g.clear(e,u)){u.ward=e.id;u.wardEnd=e.guardEnd}
+ }else if(k===4){
+   spot(p,37,1.2);spot(at(p,move,81),38,1.2,.36)
+ }else if(k===5){
+   for(const s of [-1,1]){
+     const q=at(e,h+s*1.05,34);
+     if(g.mobs.length<52&&g.free(q.x,q.y,14)&&dist(q,g)>58){
+       const seq=g.seq;
+       if(g.spawn(5,false,false,false,q)){
+         let drone=g.mobs[g.mobs.length-1];drone.hp=drone.maxhp=19;drone.s=106;drone.pack=true
+       }
+       g.seq=seq
+     }
+   }
+   g.fx('ring',e.x,e.y,'#b0ff75',58,.3)
+ }else{
+   for(const s of [-1,1])g.warn('ray',e,at(e,h+s*.31,317),10,1.13,8,s>0?.36:0)
+ }
+ for(let i=first;i<g.warnings.length;i++)g.warnings[i].owner=e.id;
+ e.tell=f;g.specials=(g.specials||0)+1;
+ if(!g.noteT&&!g.bossIn&&f>=(g.squadHint||0)){g.squadHint=f+750;g.say(squads[k]+' · '+tells[k],1.65)}
+}
+const orders=[
+ ['狮吼踏阵','贴近狮身，再离开脚下'],
+ ['熔炉倒灌','跟着冷却带横移'],
+ ['双钳合港','出钳后离开吊箱'],
+ ['断频十字','先走斜角，再换象限'],
+ ['晶簇折返','走出花心，别原路返回'],
+ ['钻地砂葬','顺着砂痕往侧面走'],
+ ['归羽剪','穿过羽缝，再往内走'],
+ ['冰峡开裂','贴着裂缝并行'],
+ ['孢囊连生','绕出孢子花心'],
+ ['镜海追光','让开原位和前方残影'],
+ ['三级点火','向内穿过扩张环'],
+ ['吞潮闭锁','先靠近，再离开内圈']
+];
+function shatter(g,e){
+ if(!e.castEnd||g.frame>=e.castEnd)return false;
+ intercept(g,e.id);e.castEnd=0;e.plate=0;e.weak=2.1;e.stun=1.18;e.cd=2.65;
+ g.cuts=(g.cuts||0)+1;g.energy=min(100,g.energy+15);
+ g.fx('ring',e.x,e.y,'#75fff5',94,.35);g.spark(e,'#ffe681',60);
+ g.say('截断蓄力 · 弱点暴露',1.8);return true
+}
+// All footprints lock when the boss commits. Delayed waves never chase a dash.
+function signature(g,e,p,a){
+ const d=g.d,i=e.band||0,f=g.frame,hot=i===2,reason=districts[d][1],first=g.warnings.length;
+ const at=(u,b,r)=>({x:u.x+r*cos(b),y:u.y+r*sin(b)});
+ const blast=(k,u,v,r,t,z)=>g.warn(k,u,v,r,t,(hot?21:18)+(d>7?1:0),z,reason);
+ const dot=(u,r,z=0)=>blast('spot',u,u,r,1.13,z);
+ const ring=(r,z=0)=>blast('ring',e,e,r,1.16,z);
+ const cut=(u,b,r,z=0)=>blast('ray',at(u,b,-235),at(u,b,235),r,1.24,z);
+ const sense=e.stage%4<2?1:-1,side=a+Math.PI/2;
+ const path=g.moving?g.dir:a;
+ switch(d){
+ case 0:ring(clamp(dist(e,p),85,165));dot(e,63,.88);break;
+ case 1:for(let n=-1;n<=1;n++)cut({x:p.x+sense*n*74,y:p.y},Math.PI/2,24,(n+1)*.48);break;
+ case 2:for(let s of [-1,1])cut(at(p,side,s*65),a,21);dot(p,66,.8);break;
+ case 3:for(let n=0;n<4;n++)cut(p,a+n*.785,11,Math.floor(n/2)*.92+(n%2)*.46);break;
+ case 4:dot(p,50);for(let n=0;n<3;n++)dot(at(p,a+n*TAU/3,92),46,.78);break;
+ case 5:for(let n=0;n<4;n++)dot(at(p,path,(3-n)*43),42,n*.39);break;
+ case 6:for(let s of [-1,1])cut(at(p,side,s*52),a-s*.48,14);ring(clamp(dist(e,p),90,188),.86);break;
+ case 7:for(let n=0;n<3;n++)cut(at(p,path,n*66),path+Math.PI/2,17,n*.52);break;
+ case 8:for(let n=0;n<4;n++)dot(at(p,a+n*Math.PI/2,76),43,n*.17);dot(p,47,1.2);break;
+ case 9:cut(p,a,20);cut(at(p,path,86),side,19,.5);dot(p,62,1.15);break;
+ case 10:for(let n=0;n<3;n++)ring(64+n*67,n*.6);break;
+ case 11:blast('out',e,e,145,1.92,0);ring(119,1.43);dot(e,76,2.26);break
+ }
+ if(hot&&d!==11)dot(at(p,path,48),52,1.97);
+ let life=0;
+ for(let n=first;n<g.warnings.length;n++){
+   const w=g.warnings[n];w.owner=e.id;life=max(life,w.t)
+ }
+ e.castEnd=f+Math.ceil(life*60);e.castAt=f;
+ e.cd=life+(hot?.68:1.12);e.stun=life;
+ e.plate=Math.round(e.maxhp*(hot?.125:.095));e.plateMax=e.plate;
+ g.say(orders[d][1],1.8)
+}
+

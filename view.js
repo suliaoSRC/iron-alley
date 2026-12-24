@@ -449,7 +449,17 @@ class Renderer{
    return
  }
  if(e.flash>.022&&!lean)c.filter=e.flash>.058?'brightness(2.4)':'brightness(1.45)';
- vox(c,e.boss?'bosses':'kaiju',e.boss?g.d:e.type,x,y+(e.type===8?10:0),-e.a,e.stun>0?2:Math.floor(t*5)%2,e.boss?1.37:e.elite?2:1.29);c.filter='none';
+ if(e.boss&&e.castEnd>g.frame){
+   tilesAround(c,x,y,48,'#ff845c',30,1-(e.castEnd-g.frame)/(e.castEnd-e.castAt),5);
+   for(const s of [-1,1])for(let j=0;j<3;j++)rect(c,Math.round(x+s*(48+j*3))-2,Math.round(y-15+j*5),4,7,e.plate?'#ffd877':'#fff4d5')
+ }
+ if(e.wardEnd>g.frame)tilesAround(c,x,y,e.r+5,'#7ce7ff',16,1,3);
+ if(e.role){
+   const jump=e.jump?sin(Math.PI*e.jump/67):0,bob=e.role===6?5+3*sin(t*6):0;
+   const px=x,py=y;
+   drawFit(c,squadSprite(e),px,py-9-bob-30*jump,e.r*3.3,e.r*3.3);
+   if(g.frame-e.tell<66&&dist(g,e)>85)tagPlate(c,squads[e.role],px,py-37-30*jump,'#ffeab8',11)
+ }else vox(c,e.boss?'bosses':'kaiju',e.boss?g.d:e.type,x,y+(e.type===8?10:0),-e.a,e.stun>0?2:Math.floor(t*5)%2,e.boss?1.37:e.elite?2:1.29);c.filter='none';
  if(e.legend)tagPlate(c,'遗迹守卫',x,y-52,'#f4c1ff',12);
  if(e.donor!=null){
    const ink=graftBook[e.donor][2];
@@ -598,8 +608,12 @@ class Renderer{
  if(e){
    const weak=e.weak>.16;
    trim(c,45,top+77,300,35,'#231420f5',weak?'#ffc761':'#c86448');
-   label(c,weak?'弱点暴露　伤害 +25%　'+e.weak.toFixed(1)+'s':'击败 '+districts[g.d][1],195,top+93,13,weak?'#ffda72':'#ffd4bf');
-   meter(c,55,top+99,280,7,e.hp/e.maxhp,weak?'#ffc665':'#ff6346',10)
+   const casting=e.castEnd>g.frame,phase=['Ⅰ','Ⅱ','Ⅲ'][e.band||0];
+   const status=casting?orders[g.d][0]+' · '+(g.dashWait?'避开红区':'冲撞打断'):weak?'弱点暴露　伤害 +25%':'击败 '+districts[g.d][1];
+   label(c,phase+'　'+status,195,top+93,13,casting?'#ffbd7d':weak?'#ffda72':'#ffd4bf');
+   meter(c,55,top+99,280,7,e.hp/e.maxhp,weak?'#ffc665':'#ff6346',10);
+   for(const px of [145,245])rect(c,px,top+98,2,9,'#fff1cf');
+   if(casting)meter(c,55,top+107,280,3,(e.castEnd-g.frame)/(e.castEnd-e.castAt),'#ffdd67',1)
  }
  let msg=g.noteT>0?g.note:'';
  if(!msg&&!g.dashes&&!g.practice&&t>4&&t<7.6)msg='移动中松手，再快速推满摇杆冲刺';
